@@ -1396,6 +1396,7 @@
           if (!target) return;
           current = target;
           q("#ec-privacy-ack").checked=false;
+          quoteDate="";
           setCopyRecipient(false);
           opener = button || null;
           directSummaryMode=!!baseChoice;
@@ -1704,8 +1705,10 @@
           }catch(e){if(status)status.textContent="Nie udało się wygenerować PDF. Spróbuj ponownie.";}
           finally{button.disabled=false;button.textContent=original;}
         }
+        let quoteDate="";
         function quoteLayoutPayload(){
-          const bytes=new TextEncoder().encode(JSON.stringify(quoteModel()));
+          if(!quoteDate)quoteDate=new Intl.DateTimeFormat("pl-PL",{timeZone:"Europe/Warsaw",day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date());
+          const bytes=new TextEncoder().encode(JSON.stringify({...quoteModel(),quote_date:quoteDate}));
           let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
           return btoa(binary);
         }
