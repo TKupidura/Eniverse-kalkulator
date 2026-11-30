@@ -352,8 +352,8 @@ window.ENIVERSE_CENNIK = {
       id: "seoPosition",
       nazwa: "Pozycjonowanie SEO",
       cena: 800,
-      okresOplaty: "",
-      opis: "Pakiet startowy · dalsza obsługa osobno"
+      okresOplaty: "miesiecznie",
+      opis: "Miesięczne działania SEO wspierające widoczność strony w bezpłatnych wynikach wyszukiwania Google."
     }
   ],
 
@@ -448,7 +448,7 @@ window.ENIVERSE_CENNIK = {
       nazwa: "Opieka techniczna pakiet WP Mini",
       opis: "W cenie: Aktualizacja WordPress oraz wtyczek, Kopia zapasowa, Weryfikacja strony po wykonanej aktualizacji.  ",
       cena: 100,
-      okresOplaty: "rocznie"
+      okresOplaty: "miesiecznie"
     }
   ],
 
