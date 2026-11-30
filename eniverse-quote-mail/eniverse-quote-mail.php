@@ -2,10 +2,11 @@
 /**
  * Plugin Name: Eniverse Quote Mail
  * Description: Czytelne wyceny kalkulatora stron WWW w Contact Form 7.
- * Version: 1.0.2
+ * Version: 1.1.0
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/quote-pdf.php';
 
 function eniverse_quote_mail_text($value) {
     return esc_html(is_scalar($value) ? (string) $value : '');
@@ -132,12 +133,12 @@ function eniverse_quote_mail_components($components, $form, $mail = null) {
     // Sprawdź zapisany szablon zamiast danych przesłanych przez klienta.
     if (!is_object($mail) || !method_exists($mail,'name') || !is_object($form) || !method_exists($form,'prop')) return $components;
     $name = $mail->name();
-    if (!in_array($name,array('mail','mail_2'),true)) return $components;
-    $template = $form->prop($name);
+    if (!in_array($name,array('mail','mail_2','eniverse_quote_copy'),true)) return $components;
+    $template = $form->prop($name==='eniverse_quote_copy'?'mail_2':$name);
     if (!is_array($template) || empty($template['use_html'])) return $components;
     $template_body = (string)($template['body']??'');
     $agency = $name==='mail' && strpos($template_body,'ENIVERSE_QUOTE_AGENCY_V1') !== false;
-    $client = $name==='mail_2' && strpos($template_body,'ENIVERSE_QUOTE_CLIENT_V1') !== false;
+    $client = in_array($name,array('mail_2','eniverse_quote_copy'),true) && strpos($template_body,'ENIVERSE_QUOTE_CLIENT_V1') !== false;
     if (!$agency && !$client) return $components;
     // Jedynie szablony z jawnym znacznikiem; bez zmian odbiorcy, nagłówków i ochrony CF7.
     $components['body'] = str_replace(array('ENIVERSE_QUOTE_AGENCY_V1','ENIVERSE_QUOTE_CLIENT_V1'),'', $body);
@@ -161,6 +162,40 @@ function eniverse_quote_mail_components($components, $form, $mail = null) {
         }
     }
     $components['body'] = eniverse_quote_mail_render($model,$posted,$agency);
+    if (!empty($GLOBALS['eniverse_quote_pdf_file']) && is_readable($GLOBALS['eniverse_quote_pdf_file'])) {
+        $components['attachments'] = array_values(array_unique(array_merge((array)$components['attachments'],array($GLOBALS['eniverse_quote_pdf_file']))));
+    }
     return $components;
 }
 add_filter('wpcf7_mail_components','eniverse_quote_mail_components',20,3);
+
+/* Only the configured Eniverse quote form, and only after CF7 validates it. */
+function eniverse_quote_is_form($form) {
+    $mail=$form->prop('mail');$client=$form->prop('mail_2');
+    return is_array($mail) && !empty($mail['use_html']) && strpos((string)($mail['body']??''),'ENIVERSE_QUOTE_AGENCY_V1')!==false
+        && is_array($client) && !empty($client['active']) && !empty($client['use_html']) && strpos((string)($client['body']??''),'ENIVERSE_QUOTE_CLIENT_V1')!==false;
+}
+function eniverse_quote_prepare_pdf($form,&$abort,$submission) {
+    if ($abort || !eniverse_quote_is_form($form)) return;
+    $posted=$submission->get_posted_data();
+    $model=eniverse_quote_pdf_model($posted['quote_layout']??'');
+    if (!$model || !function_exists('wpcf7_upload_tmp_dir')) {$abort=true;return;}
+    $dir=trailingslashit(wpcf7_upload_tmp_dir()).'eniverse-'.wp_generate_password(24,false,false);
+    if (!wp_mkdir_p($dir)) {$abort=true;return;}
+    $path=trailingslashit($dir).eniverse_quote_pdf_filename($model);
+    register_shutdown_function(function()use($path,$dir){if(is_file($path))@unlink($path);if(is_dir($dir))@rmdir($dir);});
+    $pdf=eniverse_quote_pdf_generate($model);
+    if (@file_put_contents($path,$pdf,LOCK_EX)!==strlen($pdf)) {$abort=true;return;}
+    $GLOBALS['eniverse_quote_pdf_file']=$path;
+}
+add_action('wpcf7_before_send_mail','eniverse_quote_prepare_pdf',20,3);
+function eniverse_quote_extra_recipient($mails,$form) {
+    if (!eniverse_quote_is_form($form) || empty($mails['mail_2']) || empty($GLOBALS['eniverse_quote_pdf_file'])) return $mails;
+    $submission=WPCF7_Submission::get_instance();if (!$submission) return $mails;
+    $data=$submission->get_posted_data();$email=$data['quote_copy_email']??'';
+    if (!is_string($email) || !is_email($email) || strcasecmp($email,(string)($data['client_email']??''))===0) return $mails;
+    $copy=$mails['mail_2'];$copy['recipient']=$email;
+    $mails['eniverse_quote_copy']=$copy;
+    return $mails;
+}
+add_filter('wpcf7_additional_mail','eniverse_quote_extra_recipient',20,2);
