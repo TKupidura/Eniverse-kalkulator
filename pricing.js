@@ -445,6 +445,8 @@ window.ENIVERSE_CENNIK = {
     },
     {
       id: "care",
+      // Opieka jest opcjonalna we wszystkich pakietach; dodaj ID do wPakietach, aby wliczyć ją w cenę.
+      wPakietach: [],
       nazwa: "Opieka techniczna pakiet WP Mini",
       opis: "W cenie: Aktualizacja WordPress oraz wtyczek, Kopia zapasowa, Weryfikacja strony po wykonanej aktualizacji.  ",
       cena: 100,
