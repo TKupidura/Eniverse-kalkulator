@@ -1,3 +1,5 @@
+> **Aktualizacja 20261130-21:** użyj najpierw instrukcji `WDROZENIE-20261130-21.md` (nowe płatności i wiadomości HTML). Poniższe informacje są historyczne w zakresie treści maili i zasad zaliczki.
+
 # Eniverse — wspólny kalkulator i wdrożenie Elementor + Contact Form 7 (25.11.2026)
 
 ## 1. FTP
