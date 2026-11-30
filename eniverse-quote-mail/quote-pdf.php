@@ -59,105 +59,186 @@ class Eniverse_Quote_PDF {
     private function wrap($s,$size,$max) {
         $lines=array();$line='';
         foreach (explode(' ',$this->clean($s)) as $word) {
-            if ($line!=='' && $this->width($line.' '.$word,$size,true)>$max) { $lines[]=$line;$line=''; }
+            if ($word==='') continue;
+            $candidate=$line===''?$word:$line.' '.$word;
+            if ($this->width($candidate,$size,true)<=$max) {$line=$candidate;continue;}
+            if ($line!=='') {$lines[]=$line;$line='';}
             foreach (preg_split('//u',$word,-1,PREG_SPLIT_NO_EMPTY)?:array() as $ch) {
                 if ($line!=='' && $this->width($line.$ch,$size,true)>$max) {$lines[]=$line;$line='';}
                 $line.=$ch;
             }
-            $line.=' ';
         }
-        if (trim($line)!=='' || !$lines) $lines[]=trim($line);
+        if ($line!=='' || !$lines) $lines[]=$line;
         return $lines;
     }
     private function txt($x,$y,$s,$size=10,$bold=false,$color='0.06 0.07 0.08') {
         $this->s.=sprintf("BT /F%d %.2F Tf %s rg 1 0 0 1 %.2F %.2F Tm <%s> Tj ET\n",$bold?2:1,$size,$color,$x,841.89-$y,$this->hex($s));
     }
     private function rect($x,$y,$w,$h,$c) {$this->s.=sprintf("%s rg %.2F %.2F %.2F %.2F re f\n",$c,$x,841.89-$y-$h,$w,$h);}
+    // All layout coordinates below use the top of the next content block.
     private function page() {
         if ($this->s!=='') $this->pages[]=$this->s;
-        $this->s='';$this->y=85;
-        $this->txt(40,39,'eniverse',22,true);$this->txt(40+$this->width('eniverse',22,true),39,'.',22,true,'0.867 0.024 0.161');
-        $this->txt(555-$this->width('WYCENA PROJEKTU',10,true),36,'WYCENA PROJEKTU',10,true);
-        if ($this->date!=='') {$label='Data wygenerowania: '.$this->date;$this->txt(555-$this->width($label,9),46,$label,9,false,'0.30 0.35 0.39');}
-        if ($this->valid_until!=='') {$label='Oferta ważna do: '.$this->valid_until;$this->txt(555-$this->width($label,9,true),57,$label,9,true,'0.867 0.024 0.161');}
-        $this->rect(40,63,515,2.4,'0.867 0.024 0.161');
+        $this->s='';$this->y=88;
+        $this->txt(40,47,'eniverse',25,true);
+        $this->txt(40+$this->width('eniverse',25,true),47,'.',25,true,'0.867 0.024 0.161');
+        $label='WYCENA PROJEKTU';
+        $this->txt(555-$this->width($label,10,true),34,$label,10,true);
+        if ($this->date!=='') {$label='Data wygenerowania: '.$this->date;$this->txt(555-$this->width($label,9.5),48,$label,9.5,false,'0.30 0.35 0.39');}
+        if ($this->valid_until!=='') {$label='Oferta ważna do: '.$this->valid_until;$this->txt(555-$this->width($label,9.5,true),62,$label,9.5,true,'0.867 0.024 0.161');}
+        $this->rect(40,72,515,2,'0.867 0.024 0.161');
     }
-    private function room($h) {if ($this->y+$h>790) $this->page();}
-    public function serviceSection() {if ($this->y>480) $this->page();}
-    public function title($s) {$this->room(38);$this->y+=14;$this->txt(40,$this->y,$s,14,true);$this->y+=12;}
+    private function room($h) {if ($this->y+$h>790 && $this->y>88) $this->page();}
+    public function serviceSection() {} // natural page breaks, rather than a fixed threshold
+    public function title($s,$keep=24) {
+        $this->room(34+$keep);
+        $this->y+=11;$this->txt(40,$this->y+14,$s,14,true);
+        $this->y+=23;
+    }
     public function paragraph($s,$size=10,$color='0.30 0.35 0.39') {
-        foreach ($this->wrap($s,$size,510) as $line) {$this->room($size+5);$this->txt(40,$this->y+$size,$line,$size,false,$color);$this->y+=$size+5;}
+        $leading=$size+5;
+        foreach ($this->wrap($s,$size,510) as $line) {
+            $this->room($leading+2);$this->txt(40,$this->y+$size,$line,$size,false,$color);$this->y+=$leading;
+        }
         $this->y+=5;
     }
+    public function contact($contact) {
+        $name=$this->wrap($contact['name']??'',12,238);
+        $right=array();
+        foreach (array('email','phone') as $key) if (!empty($contact[$key]))
+            $right=array_merge($right,$this->wrap($contact[$key],10,232));
+        $h=29+max(count($name)*16,count($right)*14)+10;
+        if ($h>640) {
+            $this->title('Oferta przygotowana dla');
+            foreach (array('name','email','phone') as $key) if (!empty($contact[$key])) $this->paragraph($contact[$key]);
+            return;
+        }
+        $this->room($h);
+        $top=$this->y;
+        $this->rect(40,$top,515,$h,'0.96 0.97 0.98');
+        $this->txt(53,$top+17,'OFERTA PRZYGOTOWANA DLA',9,true,'0.30 0.35 0.39');
+        $yy=$top+29;
+        foreach ($name as $line) {$this->txt(53,$yy+11,$line,12,true);$yy+=16;}
+        $yy=$top+29;
+        foreach ($right as $line) {$this->txt(307,$yy+10,$line,10,false,'0.20 0.24 0.28');$yy+=14;}
+        $this->y=$top+$h+16;
+    }
     public function hero($m) {
-        $this->txt(40,$this->y,'TWOJA INDYWIDUALNA KONFIGURACJA',10,true,'0.867 0.024 0.161');$this->y+=24;
-        $this->txt(40,$this->y,'Projekt strony internetowej',21,true);$this->y+=17;
-        $package=$this->wrap($m['package'],18,485);$price=$this->wrap($m['hero'],20,485);$note=$this->wrap($m['heroNote'],10,485);
-        $h=36+count($package)*23+count($price)*25+count($note)*15;
-        $this->room($h);$this->rect(40,$this->y,515,$h,'0.95 0.96 0.97');
-        $this->txt(54,$this->y+17,'WYBRANY PAKIET',9,true,'0.30 0.35 0.39');$this->y+=35;
-        foreach ($package as $l) {$this->txt(54,$this->y,$l,18,true);$this->y+=23;}
-        foreach ($price as $l) {$this->txt(54,$this->y,$l,20,true,'0.867 0.024 0.161');$this->y+=25;}
-        foreach ($note as $l) {$this->txt(54,$this->y,$l,10);$this->y+=15;}
-        $this->y+=14;
+        $package=$this->wrap($m['package'],18,485);$price=$this->wrap($m['hero'],22,485);$note=$this->wrap($m['heroNote'],10.5,485);
+        $h=29+count($package)*23+count($price)*28+count($note)*15+12;
+        $this->room(49+$h);
+        $this->txt(40,$this->y+10,'TWOJA INDYWIDUALNA KONFIGURACJA',9.5,true,'0.867 0.024 0.161');
+        $this->txt(40,$this->y+35,'Projekt strony internetowej',22,true);
+        $this->y+=49;
+        $top=$this->y;
+        $this->rect(40,$top,515,$h,'0.95 0.96 0.97');
+        $this->txt(54,$top+18,'WYBRANY PAKIET',9,true,'0.30 0.35 0.39');
+        $yy=$top+29;
+        foreach ($package as $l) {$this->txt(54,$yy+18,$l,18,true);$yy+=23;}
+        foreach ($price as $l) {$this->txt(54,$yy+22,$l,22,true,'0.867 0.024 0.161');$yy+=28;}
+        foreach ($note as $l) {$this->txt(54,$yy+10.5,$l,10.5);$yy+=15;}
+        $this->y=$top+$h+4;
+    }
+    private function configPair($pair) {
+        $cells=array();$h=0;
+        foreach ($pair as $r) {
+            $label=$this->wrap($r[0],9.5,100);$value=$this->wrap($r[1],9.5,133);
+            $cells[]=array($label,$value);$h=max($h,max(count($label),count($value))*13+10);
+        }
+        return array($cells,$h);
     }
     public function configGrid($rows) {
         foreach (array_chunk($rows,2) as $pair) {
-            $cells=array();$h=0;
-            foreach ($pair as $r) {
-                $label=$this->wrap($r[0],9,105);$value=$this->wrap($r[1],9,135);
-                $cells[]=array($label,$value);$h=max($h,max(count($label),count($value))*13+9);
-            }
+            list($cells,$h)=$this->configPair($pair);
             if ($h>500) {foreach ($pair as $r) $this->paragraph($r[0].': '.$r[1]);continue;}
             $this->room($h);
             foreach ($cells as $i=>$c) {
-                $x=40+$i*261;$yy=$this->y+11;
-                foreach ($c[0] as $l) {$this->txt($x,$yy,$l,9,false,'0.30 0.35 0.39');$yy+=13;}
-                $yy=$this->y+11;
-                foreach ($c[1] as $l) {$this->txt($x+250-$this->width($l,9,true),$yy,$l,9,true);$yy+=13;}
+                $x=40+$i*265;$yy=$this->y+13;
+                foreach ($c[0] as $l) {$this->txt($x,$yy,$l,9.5,false,'0.30 0.35 0.39');$yy+=13;}
+                $yy=$this->y+13;
+                foreach ($c[1] as $l) {$this->txt($x+250-$this->width($l,9.5,true),$yy,$l,9.5,true);$yy+=13;}
                 $this->rect($x,$this->y+$h,250,0.5,'0.88 0.90 0.92');
             }
             $this->y+=$h;
         }
-        $this->y+=5;
+        $this->y+=4;
+    }
+    public function configSection($title,$rows) {
+        $first=array_slice($rows,0,2);list(,$h)=$this->configPair($first);
+        $this->title($title,min(60,$h));$this->configGrid($rows);
+    }
+    private function columnPair($pair) {
+        $cells=array();$h=0;
+        foreach ($pair as $item) {$lines=$this->wrap($item,9.5,230);$cells[]=$lines;$h=max($h,count($lines)*13+6);}
+        return array($cells,$h);
     }
     public function columns($items) {
         foreach (array_chunk($items,2) as $pair) {
-            $cells=array();$h=0;
-            foreach ($pair as $item) {$lines=$this->wrap($item,9,230);$cells[]=$lines;$h=max($h,count($lines)*12+5);}
-            if ($h>500) {foreach ($pair as $item) $this->paragraph('• '.$item,9);continue;}
+            list($cells,$h)=$this->columnPair($pair);
+            if ($h>500) {foreach ($pair as $item) $this->paragraph('• '.$item,9.5);continue;}
             $this->room($h);
             foreach ($cells as $i=>$lines) {
-                $x=40+$i*261;$yy=$this->y+10;
-                $this->txt($x,$yy,'•',9,true,'0.867 0.024 0.161');
-                foreach ($lines as $l) {$this->txt($x+11,$yy,$l,9);$yy+=12;}
+                $x=40+$i*265;$yy=$this->y+12;
+                $this->txt($x,$yy,'•',9.5,true,'0.867 0.024 0.161');
+                foreach ($lines as $l) {$this->txt($x+11,$yy,$l,9.5);$yy+=13;}
             }
             $this->y+=$h;
         }
         $this->y+=6;
     }
-    public function stage($label) {
-        $this->room(48);$this->y+=6;$this->rect(40,$this->y,515,20,'0.95 0.96 0.97');
-        $this->txt(48,$this->y+13,$label,9,true,'0.30 0.35 0.39');$this->y+=20;
+    public function scopeSection($title,$items) {
+        $height=0;foreach (array_chunk($items,2) as $pair) {list(,$h)=$this->columnPair($pair);$height+=$h;}
+        // Keep the entire scope together when it fits on one page.
+        $this->title($title,$height<=650?$height:min(55,$height));$this->columns($items);
+    }
+    public function stage($label,$rows=array()) {
+        $h=$rows?$this->rowHeight($rows[0]):24;
+        $this->room(28+min(70,$h));
+        $this->y+=7;$this->rect(40,$this->y,515,22,'0.95 0.96 0.97');
+        $this->txt(49,$this->y+15,$label,9.5,true,'0.30 0.35 0.39');$this->y+=22;
+    }
+    private function rowParts($r) {
+        $total=($r[3]??'')==='total';$size=$total?12:10.5;
+        $left=$this->wrap($r[0],$size,295);$right=$this->wrap($r[1],$size,185);
+        $note=empty($r[2])?array():$this->wrap($r[2],9.5,185);
+        $leading=$size+4;
+        $h=max(count($left)*$leading,count($right)*$leading+count($note)*13)+9;
+        return array($total,$size,$left,$right,$note,$leading,$h);
+    }
+    private function rowHeight($r) {return $this->rowParts($r)[6];}
+    public function priceSection($title,$rows) {
+        $keep=$rows?min(70,$this->rowHeight($rows[0])):20;
+        $this->title($title,$keep);$this->rows($rows);
     }
     public function rows($rows) {
-        foreach ($rows as $r) {
-            $total=($r[3]??'')==='total';$size=$total?12:10;
-            $left=$this->wrap($r[0],$size,292);$right=$this->wrap($r[1],$size,188);$note=empty($r[2])?array():$this->wrap($r[2],9,188);
-            $h=max(count($left)*($size+3),count($right)*($size+3)+count($note)*12)+7;
-            // A malicious unusually long row is split into bounded pages by rendering lines separately.
-            if ($h>500) { $this->paragraph($r[0].': '.$r[1].(empty($r[2])?'':' ('.$r[2].')'));continue; }
-            $this->room($h);
+        $rows=array_values($rows);
+        foreach ($rows as $i=>$r) {
+            list($total,$size,$left,$right,$note,$leading,$h)=$this->rowParts($r);
+            if ($h>500) {$this->paragraph($r[0].': '.$r[1].(empty($r[2])?'':' ('.$r[2].')'));continue;}
+            $next=$rows[$i+1]??null;
+            $keep=$next && ($next[3]??'')==='total'?$h+$this->rowHeight($next):$h;
+            $this->room($keep<=690?$keep:$h);
             if ($total) $this->rect(40,$this->y,515,$h,'0.94 0.95 0.96');
-            $yy=$this->y+$size+3;
-            foreach ($left as $l) {$this->txt(48,$yy,$l,$size,$total);$yy+=$size+3;}
-            $yy=$this->y+$size+3;
-            foreach ($right as $l) {$this->txt(548-$this->width($l,$size,true),$yy,$l,$size,true,$total?'0.867 0.024 0.161':'0.06 0.07 0.08');$yy+=$size+3;}
-            foreach ($note as $l) {$this->txt(548-$this->width($l,9),$yy,$l,9,false,'0.30 0.35 0.39');$yy+=12;}
+            $yy=$this->y+$size+4;
+            foreach ($left as $l) {$this->txt(48,$yy,$l,$size,$total);$yy+=$leading;}
+            $yy=$this->y+$size+4;
+            foreach ($right as $l) {$this->txt(548-$this->width($l,$size,true),$yy,$l,$size,true,$total?'0.867 0.024 0.161':'0.06 0.07 0.08');$yy+=$leading;}
+            foreach ($note as $l) {$this->txt(548-$this->width($l,9.5),$yy,$l,9.5,false,'0.30 0.35 0.39');$yy+=13;}
             $this->y+=$h;
             if (!$total) $this->rect(40,$this->y,515,0.5,'0.88 0.90 0.92');
         }
         $this->y+=5;
+    }
+    public function notes($items) {
+        $h=12;
+        foreach ($items as $item) $h+=count($this->wrap($item,9.5,488))*14+3;
+        $this->room($h+8);$this->y+=8;$top=$this->y;
+        $this->rect(40,$top,515,$h,'0.96 0.97 0.98');
+        $yy=$top+15;
+        foreach ($items as $item) {
+            foreach ($this->wrap($item,9.5,488) as $line) {$this->txt(53,$yy,$line,9.5,false,'0.30 0.35 0.39');$yy+=14;}
+            $yy+=3;
+        }
+        $this->y=$top+$h;
     }
     public function finish() {
         $this->pages[]=$this->s;
@@ -175,7 +256,7 @@ class Eniverse_Quote_PDF {
         $kids=array();$count=count($this->pages);
         foreach ($this->pages as $i=>$content) {
             $page=6+$i*2;$stream=$page+1;$kids[]=$page.' 0 R';
-            $this->s='';$this->rect(40,805,515,1,'0.867 0.024 0.161');$this->txt(40,821,'Eniverse - eniverse.pl',9);$this->txt(493,821,($i+1).' / '.$count,9);
+            $this->s='';$this->rect(40,805,515,1,'0.867 0.024 0.161');$this->txt(40,821,'Eniverse - eniverse.pl',9);$label=($i+1).' / '.$count;$this->txt(555-$this->width($label,9),821,$label,9,false,'0.30 0.35 0.39');
             $content.=$this->s;
             $objects[$page]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '.$stream.' 0 R >>';
             $objects[$stream]='<< /Length '.strlen($content)." >>\nstream\n".$content."\nendstream";
@@ -193,14 +274,13 @@ function eniverse_quote_pdf_generate($m) {
     $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Warsaw'));
     $p=new Eniverse_Quote_PDF($m['quote_date']??$now->format('d.m.Y'),$m['valid_until']??$now->modify('+30 days')->format('d.m.Y'));
     if (!empty($m['quote_contact']) && is_array($m['quote_contact'])) {
-        $p->title('Oferta przygotowana dla');
-        foreach (array('name','phone','email') as $key) if (!empty($m['quote_contact'][$key])) $p->paragraph($m['quote_contact'][$key],10);
+        $p->contact($m['quote_contact']);
     }
     $p->hero($m);
-    $p->title('01. Wybrana konfiguracja');$p->configGrid($m['config']);
-    $p->title('02. Szczegółowa wycena');$p->rows($m['project']);
-    if ($m['cyc']) {$p->serviceSection();$p->title('03. Wybrane usługi');$p->rows($m['cyc']);$p->paragraph('Usługi rozliczane od uruchomienia strony.');}
-    $p->title('Harmonogram płatności');
+    $p->configSection('01. Wybrana konfiguracja',$m['config']);
+    $p->priceSection('02. Szczegółowa wycena',$m['project']);
+    if ($m['cyc']) {$p->priceSection('03. Wybrane usługi',$m['cyc']);$p->paragraph('Usługi rozliczane od uruchomienia strony.');}
+    $p->title('Harmonogram płatności',65);
     if ($m['depositNote']!=='') $p->paragraph($m['depositNote']);
     $stages=array('ROZPOCZĘCIE PROJEKTU'=>array(),'URUCHOMIENIE STRONY'=>array(),'KOLEJNE PŁATNOŚCI'=>array());
     foreach ($m['payments'] as $r) {
@@ -208,11 +288,9 @@ function eniverse_quote_pdf_generate($m) {
         $key=strpos($label,'Rozpoczęcie projektu')===0?'ROZPOCZĘCIE PROJEKTU':((strpos($label,'Kolejne ')===0||strpos($label,'Płatność za pakiet — okres ')===0||strpos($label,'Łączna opłata miesięczna podczas')===0)?'KOLEJNE PŁATNOŚCI':'URUCHOMIENIE STRONY');
         $stages[$key][]=$r;
     }
-    foreach ($stages as $title=>$rows) if ($rows) {$p->stage($title);$p->rows($rows);}
-    $p->title('Zakres w cenie pakietu');$p->columns($m['included']);
-    $p->paragraph('Wszystkie ceny są kwotami netto. Należy doliczyć 23% VAT.');
-    $p->paragraph('Niniejsza oferta jest ważna przez 30 dni od daty jej wygenerowania.');
-    $p->paragraph('Dokument stanowi wstępną wycenę i nie jest zobowiązaniem do zakupu.');
+    foreach ($stages as $title=>$rows) if ($rows) {$p->stage($title,$rows);$p->rows($rows);}
+    $p->scopeSection('Zakres w cenie pakietu',$m['included']);
+    $p->notes(array('Wszystkie ceny są kwotami netto. Należy doliczyć 23% VAT.','Niniejsza oferta jest ważna przez 30 dni od daty jej wygenerowania.','Dokument stanowi wstępną wycenę i nie jest zobowiązaniem do zakupu.'));
     return $p->finish();
 }
 function eniverse_quote_pdf_filename($m) {
