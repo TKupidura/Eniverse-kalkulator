@@ -73,6 +73,8 @@
           if(!c.rozbudowa || typeof c.rozbudowa!=="object") throw Error("Brak rozbudowy");
           for(const [key,x] of Object.entries(c.rozbudowa))if(!["dodatkowaSekcja","dodatkowaPodstrona","dodatkowyJezyk","dodatkowaRundaPoprawek"].includes(key)||!x||!nameOK(x.nazwa)||!priceOK(x.cena))throw Error("Niepoprawna rozbudowa: "+key+"; nowe usługi dodawaj do dodatki");
           Object.values(c.rozbudowa).forEach(x=>periodOf(x));
+          const miniDeposit=c.pakiety.find(p=>p.id==="mini")?.zaliczka;
+          if(miniDeposit!==undefined&&(!miniDeposit||typeof miniDeposit.aktywna!=="boolean"||!priceOK(miniDeposit.progKwotowy)||typeof miniDeposit.procent!=="number"||!Number.isFinite(miniDeposit.procent)||miniDeposit.procent<0||miniDeposit.procent>100))throw Error("Niepoprawne ustawienia zaliczki Abonamentu");
           const u=c.ustawienia;
           if(!u||!Number.isInteger(u.okresAbonamentu)||u.okresAbonamentu<1||u.okresAbonamentu>120||
              typeof u.zaliczkaProcent!=="number"||!Number.isFinite(u.zaliczkaProcent)||u.zaliczkaProcent<0||u.zaliczkaProcent>100||
@@ -1043,7 +1045,7 @@
           const p=current,s=states[p.id],n=p.recurring?months:12,items=[],recurringItems=[];
           let extra=0,host=0,hostInitial=0,monthly=0,annual=0,otherInitial=0;
           const projectBase=p.recurring?0:periodOf(p)?0:p.price;
-          function add(label,rate,period="",upfront=false,isBase=false,qty=1,unit=rate){
+          function add(label,rate,period="",upfront=false,isBase=false,qty=0,unit=rate){
             rate=roundMoney(rate);
             if(!rate)return;
             const total=periodTotal(rate,period,n);
@@ -1071,7 +1073,7 @@
           return {items,recurringItems,extra,year,host,hostInitial,monthly,annual,otherInitial,projectBase,total,contract:p.recurring?total:null};
         }
         function itemValue(x,n){
-          return rateMoney(x[2],x[3])+(x[4]>1?" ("+x[4]+" × "+rateMoney(x[5],x[3])+")":"");
+          return rateMoney(x[2],x[3])+(x[4]>0?" ("+x[4]+" × "+rateMoney(x[5],x[3])+")":"");
         }
         function recurringText(a){
           return [a.monthly?rateMoney(a.monthly,"miesiecznie"):"",a.annual?rateMoney(a.annual,"rocznie"):"",a.otherInitial?money(a.otherInitial):""].filter(Boolean).join(" + ");
@@ -1607,7 +1609,7 @@
           if(b.plan&&!b.plan.annual){
             result.push(["Raty pakietu i dodatków",miniSchedule()]);
             result.push(["Pierwsza rata pakietu i dodatków",money(b.launchProject)]);
-          }else result.push([b.deposit?"Pozostała płatność za projekt przy uruchomieniu":"Płatność za pakiet i dodatki przy uruchomieniu",money(b.launchProject)]);
+          }else result.push([b.deposit?"Pozostałe "+Number((100-b.percent).toFixed(2))+"% wartości pakietu i dodatków":"Płatność za pakiet i dodatki przy uruchomieniu",money(b.launchProject)]);
           if(a.monthly)result.push(["Pierwszy miesiąc usług",money(a.monthly)]);
           if(a.annual)result.push(["Pierwsza opłata roczna za usługi",money(a.annual)]);
           if(a.otherInitial)result.push(["Usługi jednorazowe przy uruchomieniu",money(a.otherInitial)]);
@@ -1616,14 +1618,14 @@
           if(b.plan&&!b.plan.annual&&b.plan.count>1)result.push(["Kolejne raty pakietu i dodatków",b.plan.regular===b.plan.last?(b.plan.count-1)+" × "+money(b.plan.regular):"Według harmonogramu powyżej"]);
           if(a.monthly)result.push(["Kolejne opłaty miesięczne za usługi",rateMoney(a.monthly,"miesiecznie")]);
           if(a.annual)result.push(["Kolejne opłaty roczne za usługi",rateMoney(a.annual,"rocznie")]);
-          if(b.plan&&!b.plan.annual&&a.monthly)result.push(["Łączna opłata miesięczna podczas obowiązywania rat i usług",rateMoney(b.plan.regular+a.monthly,"miesiecznie"),"total"]);
+          if(b.plan&&!b.plan.annual&&a.monthly)result.push(["Łączna opłata miesięczna podczas obowiązywania rat i usług",rateMoney(b.plan.regular+a.monthly,"miesiecznie")+(b.plan.last!==b.plan.regular?" (ostatnia: "+rateMoney(b.plan.last+a.monthly,"miesiecznie")+")":""),"total"]);
           return result;
         }
         function singlePaymentUpdate(){
           baseUpdate();
           const a=calculate(),b=paymentInfo(a);
           q("#ec-payment-aside").hidden=false;
-          const lines=paymentRows(a,b);
+          const lines=[...(b.deposit?[["Zaliczka "+b.percent+"% przed rozpoczęciem",money(b.deposit)]]:[]),["Rozliczenie przy uruchomieniu",money(b.launch)],...(a.hostInitial?[["W tym pierwsze opłaty za usługi",money(a.hostInitial)]]:[]),...(b.plan&&!b.plan.annual?[["Raty pakietu i dodatków",miniSchedule()]]:[])];
           q("#ec-payment-aside").innerHTML=lines.map(r=>'<p class="ec-muted">'+escapeTemplateText(r[0])+': <strong>'+escapeTemplateText(r[1])+'</strong></p>').join("");
           q("#ec-host-label").textContent=annualCostLabel();
           q("#ec-host-cost").textContent=recurringText(a);
@@ -1658,7 +1660,7 @@
           const included=[...fixed(p).filter(x=>x[1]).map(x=>x[0]),...p.chips,
             ...[...extraServices,...seoServices].filter(([key])=>serviceIncluded(p,key)).map(([,label])=>label),
             ...annualServices.filter(x=>annualIncluded(p,x.id)).map(x=>x.nazwa+" — "+(p.recurring?"w okresie umowy":"w cenie pakietu"))].filter(Boolean);
-          const line=x=>[x[0],rateMoney(x[2],x[3]),x[4]>1?x[4]+" × "+rateMoney(x[5],x[3]):""];
+          const line=x=>[x[0],rateMoney(x[2],x[3]),x[4]>0?x[4]+" × "+rateMoney(x[5],x[3]):""];
           const base=p.recurring?a.year:a.projectBase;
           const project=[["Pakiet "+p.name,money(base),p.recurring&&!b.plan.annual?months+" × "+money(aboPricing.monthly):""],...a.items.map(line)];
           if(p.recurring&&b.plan.annual)project[0][2]="Cena promocyjna; regularna "+money(contractBase("annual",true));
@@ -1672,7 +1674,7 @@
           const heroNote=p.recurring&&!b.plan.annual?"Strona internetowa wraz z wybranymi dodatkami"+(a.monthly?" oraz usługami cyklicznymi. Kwota od uruchomienia, podczas obowiązywania rat.":"."):"Strona internetowa wraz z wybranymi dodatkami.";
           return {v:1,package:p.name,subscription:p.recurring,billing:p.recurring?(b.plan.annual?"annual":"monthly"):"project",hero,heroNote,config,project,cyc,
             payments:paymentRows(a,b).map(r=>[r[0],r[1],"",r[2]||""]),included:[...new Set(included)],
-            highlights:[["Pakiet",p.name],["Wartość pakietu i dodatków",money(b.principal)],...(a.monthly?[["Usługi miesięczne",rateMoney(a.monthly,"miesiecznie")]]:[]),...(a.annual?[["Usługi roczne",rateMoney(a.annual,"rocznie")]]:[]),...(b.deposit?[["Zaliczka",money(b.deposit)]]:[])],
+            highlights:[["Pakiet",p.name],...(p.recurring?[["Okres umowy",contractPeriod]]:[]),["Wartość pakietu i dodatków",money(b.principal)],...(p.recurring&&!b.plan.annual?[["Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie")]]:[]),...(a.monthly?[["Usługi miesięczne",rateMoney(a.monthly,"miesiecznie")]]:[]),...(a.annual?[["Usługi roczne",rateMoney(a.annual,"rocznie")]]:[]),...(b.deposit?[["Zaliczka",money(b.deposit)]]:[])],
             depositNote:p.recurring&&b.deposit?"Wartość pakietu i dodatków przekracza "+money(b.sub.threshold)+". Wymagana zaliczka "+b.percent+"%.":""};
         }
         function quoteText(){
@@ -1900,7 +1902,7 @@
           const b=miniPlan(billing);
           if(b.annual){
             if(b.count===1){const d=subscriptionDeposit(b);return d.amount?"Zaliczka "+money(d.amount)+" + "+money(d.remaining[0])+" przy uruchomieniu":"Jednorazowa płatność "+money(b.regular)+(months===12?" / rok":" / "+contractPeriod);}
-            return b.payments.map((amount,i)=>(i+1)+". okres ("+monthLabel(annualPeriods[i])+"): "+money(amount)).join("; ");
+            const d=subscriptionDeposit(b);return (d.amount?"Zaliczka "+money(d.amount)+"; ":"")+d.remaining.map((amount,i)=>(i+1)+". okres ("+monthLabel(annualPeriods[i])+"): "+money(amount)).join("; ");
           }
           if(b.count===1)return "1 rata "+money(b.regular)+" / mc";
           if(b.regular===b.last)return b.count+" rat po "+money(b.regular)+" / mc";
