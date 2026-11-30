@@ -5,4 +5,5 @@
 [hidden existing_site_url]
 [hidden package_name]
 [textarea* quote_summary maxlength:30000]
+[textarea quote_layout maxlength:60000]
 [submit "Wyślij zapytanie"]
