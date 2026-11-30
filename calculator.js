@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-25";
+        root.dataset.calculatorBuild = "20261130-26";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -1199,6 +1199,23 @@
           if(later.length)blocks.push(stage("Kolejne okresy rozliczeniowe",later.join("")));
           return '<section class="ec-compact-payments"><h4>Twój harmonogram płatności</h4>'+blocks.join("")+'</section>';
         }
+        // Allocate the actual monthly add-on portion across selected items.
+        // Cumulative allocation keeps the displayed lines equal to the charged rate.
+        function monthlyAddonRows(a,b){
+          const target=Math.round(b.plan.extraPart*100);
+          const step=settings.zaokraglanieRat&&target%100===0?100:1;
+          let cumulative=0,allocated=0;
+          return a.items.map((x,i)=>{
+            cumulative+=Math.round(x[2]*100);
+            const next=i===a.items.length-1?target:Math.round((a.extra?target*cumulative/Math.round(a.extra*100):0)/step)*step;
+            const amount=(next-allocated)/100;
+            allocated=next;
+            return [x[0],rateMoney(amount,"miesiecznie"),""];
+          });
+        }
+        function monthlyRateDetail(plan){
+          return plan.count+" "+(plan.count===1?"rata":plan.count>=2&&plan.count<=4?"raty":"rat")+" miesięcznie"+(plan.last!==plan.regular?" · Ostatnia rata: "+money(plan.last):"");
+        }
         function baseSummary(baseChoice) {
           const p=current,s=states[p.id],a=calculate(),b=paymentInfo(a),m=quoteModel();
           const holder=q("#ec-summary");
@@ -1212,15 +1229,13 @@
             : "";
           const configRows=m.config.filter(x=>!["Pakiet","Zakres bazowy","Szablon"].includes(x[0])).map(x=>r(x[0],x[1])).join("");
           const base=p.recurring?a.year:a.projectBase;
-          const addonRows=a.items.map(x=>r(x[0],money(x[2]),x[4]>0?x[4]+" × "+money(x[5]):"")).join("");
-          const rounding=p.recurring?roundMoney(b.principal-base-a.extra):0;
+          const monthlyMode=p.recurring&&!b.plan.annual;
+          const addonRows=monthlyMode?monthlyAddonRows(a,b).map(x=>r(x[0],x[1])).join(""):a.items.map(x=>r(x[0],money(x[2]),x[4]>0?x[4]+" × "+money(x[5]):"")).join("");
           const promotion=p.recurring&&b.plan.annual?' <del>'+escapeTemplateText(compactMoney(money(contractBase("annual",true))))+'</del>':"";
-          const baseRow=promotion?'<div class="ec-compact-row"><span>Pakiet '+escapeTemplateText(p.name)+'</span><span class="ec-compact-value">'+promotion+' <strong class="ec-compact-accent">'+escapeTemplateText(compactMoney(money(base)))+'</strong><small>Cena promocyjna</small></span></div>':r("Pakiet "+p.name,money(base),p.recurring?months+" × "+money(aboPricing.monthly):"");
-          const project='<section class="ec-compact-card"><h4>'+(p.recurring?"Wartość pakietu i dodatków":"Wartość projektu")+'</h4>'+billingSwitch+baseRow+r("Wybrane dodatki",money(a.extra))+
+          const baseRow=promotion?'<div class="ec-compact-row"><span>Pakiet '+escapeTemplateText(p.name)+'</span><span class="ec-compact-value">'+promotion+' <strong class="ec-compact-accent">'+escapeTemplateText(compactMoney(money(base)))+'</strong><small>Cena promocyjna</small></span></div>':r("Pakiet "+p.name,monthlyMode?rateMoney(b.plan.baseFirst,"miesiecznie"):money(base));
+          const project='<section class="ec-compact-card"><h4>'+(monthlyMode?"Miesięczna wartość pakietu i dodatków":p.recurring?"Wartość pakietu i dodatków":"Wartość projektu")+'</h4>'+billingSwitch+baseRow+r("Wybrane dodatki",monthlyMode?rateMoney(b.plan.extraPart,"miesiecznie"):money(a.extra))+
             (a.items.length?compactDetails("ec-summary-addons","Zobacz szczegółową wycenę ("+a.items.length+")",addonRows,opened("ec-summary-addons")):"")+
-            (rounding?r("Korekta zaokrąglenia rat",money(rounding)):"")+
-            compactSum(p.recurring?"Łącznie za "+contractPeriod:"Łączna wartość projektu",money(b.principal))+
-            (p.recurring&&!b.plan.annual?r("Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie"),b.plan.last!==b.plan.regular?"Ostatnia rata: "+money(b.plan.last):b.plan.count+" rat"): "")+'</section>';
+            (monthlyMode?compactSum("Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie"),monthlyRateDetail(b.plan)):compactSum(p.recurring?"Łącznie za "+contractPeriod:"Łączna wartość projektu",money(b.principal)))+'</section>';
           const serviceRows=a.recurringItems.map(x=>r(x[0],rateMoney(x[2],x[3]),x[4]>0?x[4]+" × "+rateMoney(x[5],x[3]):"")).join("");
           const services=a.recurringItems.length?'<section class="ec-compact-card"><h4>Wybrane usługi cykliczne i dodatkowe</h4>'+serviceRows+
             '<div class="ec-compact-fees">'+(a.monthly?compactSum("Łącznie miesięcznie",rateMoney(a.monthly,"miesiecznie")):"")+(a.annual?compactSum("Łącznie rocznie",rateMoney(a.annual,"rocznie")):"")+(a.otherInitial?compactSum("Jednorazowo przy uruchomieniu",money(a.otherInitial)):"")+'</div><p class="ec-compact-note">Usługi rozliczane od uruchomienia strony.</p></section>':"";
@@ -1666,10 +1681,10 @@
             ...annualServices.filter(x=>annualIncluded(p,x.id)).map(x=>x.nazwa+" — "+(p.recurring?"w okresie umowy":p.hosting==="year"?"w cenie na pierwszy rok":"w cenie pakietu"))].filter(Boolean);
           const line=x=>[x[0],rateMoney(x[2],x[3]),x[4]>0?x[4]+" × "+rateMoney(x[5],x[3]):""];
           const base=p.recurring?a.year:a.projectBase;
-          const project=[["Pakiet "+p.name,money(base),p.recurring&&!b.plan.annual?months+" × "+money(aboPricing.monthly):""],...a.items.map(line)];
-          if(p.recurring&&b.plan.annual)project[0][2]="Cena promocyjna; regularna "+money(contractBase("annual",true));
-          if(p.recurring&&roundMoney(base+a.extra)!==b.principal)project.push(["Korekta zaokrąglenia rat",money(roundMoney(b.principal-base-a.extra))]);
-          project.push(["Suma dodatków",money(a.extra)],["Łączna wartość "+(p.recurring?"pakietu i dodatków":"projektu"),money(b.principal),"","total"]);
+          const monthlyMode=p.recurring&&!b.plan.annual;
+          const project=monthlyMode?
+            [["Pakiet "+p.name,rateMoney(b.plan.baseFirst,"miesiecznie"),""],...monthlyAddonRows(a,b),["Suma dodatków",rateMoney(b.plan.extraPart,"miesiecznie"),""],["Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie"),monthlyRateDetail(b.plan),"total"]]:
+            [["Pakiet "+p.name,money(base),p.recurring?"Cena promocyjna; regularna "+money(contractBase("annual",true)):""],...a.items.map(line),["Suma dodatków",money(a.extra)],["Łączna wartość "+(p.recurring?"pakietu i dodatków":"projektu"),money(b.principal),"","total"]];
           const cyc=a.recurringItems.map(line);
           if(a.monthly)cyc.push(["Łączna opłata miesięczna",rateMoney(a.monthly,"miesiecznie"),"","total"]);
           if(a.annual)cyc.push(["Łączna opłata roczna",rateMoney(a.annual,"rocznie"),"","total"]);
@@ -1678,7 +1693,7 @@
           const heroNote=p.recurring&&!b.plan.annual?"Strona internetowa wraz z wybranymi dodatkami"+(a.monthly?" oraz usługami cyklicznymi. Kwota od uruchomienia, podczas obowiązywania rat.":"."):"Strona internetowa wraz z wybranymi dodatkami.";
           return {v:1,package:p.name,subscription:p.recurring,billing:p.recurring?(b.plan.annual?"annual":"monthly"):"project",hero,heroNote,config,project,cyc,
             payments:paymentRows(a,b).map(r=>[r[0],r[1],"",r[2]||""]),included:[...new Set(included)],
-            highlights:[["Pakiet",p.name],...(p.recurring?[["Okres umowy",contractPeriod]]:[]),["Wartość pakietu i dodatków",money(b.principal)],...(p.recurring&&!b.plan.annual?[["Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie")]]:[]),...(a.monthly?[["Usługi miesięczne",rateMoney(a.monthly,"miesiecznie")]]:[]),...(a.annual?[["Usługi roczne",rateMoney(a.annual,"rocznie")]]:[]),...(b.deposit?[["Zaliczka",money(b.deposit)]]:[])],
+            highlights:[["Pakiet",p.name],...(p.recurring?[["Okres umowy",contractPeriod]]:[]),...(monthlyMode?[["Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie")]]:[["Wartość pakietu i dodatków",money(b.principal)]]),...(a.monthly?[["Usługi miesięczne",rateMoney(a.monthly,"miesiecznie")]]:[]),...(a.annual?[["Usługi roczne",rateMoney(a.annual,"rocznie")]]:[]),...(b.deposit?[["Zaliczka",money(b.deposit)]]:[])],
             depositNote:p.recurring&&b.deposit?"Wartość pakietu i dodatków przekracza "+money(b.sub.threshold)+". Wymagana zaliczka "+b.percent+"%.":""};
         }
         function quoteText(){
@@ -1983,7 +1998,7 @@
               (states[current.id].billing === "annual" ? (months<12?contractPeriod:"rok") : "ratę")
             : "Dodatki jednorazowe";
           q("#ec-items-title").textContent = mini
-            ? "Dodatki — wartość za całą umowę"
+            ? (states[current.id].billing==="monthly"?"Dodatki i usługi — opłaty":"Dodatki — wartość za całą umowę")
             : "Wybrane dodatki";
           all("[data-extra-cost]").forEach((e) => {
             e.textContent =
@@ -2003,7 +2018,7 @@
           q("#ec-extra").textContent = b.annual ? decimalMoney(b.extraPart) : money(b.extraPart);
           q("#ec-project-subtotal-label").textContent = b.annual ? "Pakiet + dodatki / "+(months<12?contractPeriod:"rok") : "Pakiet + dodatki / mies.";
           q("#ec-project-subtotal").textContent = b.annual ? decimalMoney(b.regular) : money(b.regular);
-          q("#ec-contract").textContent = b.annual?"Pakiet i dodatki: "+miniSchedule()+". Usługi od uruchomienia.":"Dodatki o wartości "+money(a.extra)+" rozłożone na "+contractPeriod+". Bez zaliczki. Usługi od uruchomienia.";
+          q("#ec-contract").textContent = b.annual?"Pakiet i dodatki: "+miniSchedule()+". Usługi od uruchomienia.":"Pakiet i dodatki: "+miniSchedule()+". Bez zaliczki. Usługi od uruchomienia.";
           const monthly = miniPlan("monthly"),
             annual = miniPlan("annual");
           const ratePrice = amount => Number.isInteger(amount) ? money(amount) : decimalMoney(amount);
@@ -2020,6 +2035,10 @@
           q("#ec-annual-rate").classList.toggle("ec-promo-price", a.extra === 0);
           q("#ec-annual-detail").textContent =
             miniSchedule("annual") + " za pakiet i dodatki.";
+          if(!b.annual&&(a.items.length||a.recurringItems.length)){
+            const rows=[...monthlyAddonRows(a,{plan:b}),...a.recurringItems.map(x=>[x[0],itemValue(x,months)])];
+            q("#ec-items").innerHTML=rows.map(x=>'<div class="ec-line"><span>'+escapeTemplateText(x[0])+'</span><span>'+escapeTemplateText(x[1])+'</span></div>').join("");
+          }
           if (!a.items.length&&!a.recurringItems.length) q("#ec-items").textContent = "Brak dodatków.";
           q("#ec-items").setAttribute(
             "aria-label",
