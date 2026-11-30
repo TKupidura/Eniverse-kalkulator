@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-30";
+        root.dataset.calculatorBuild = "20261130-31";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -1247,7 +1247,7 @@
           holder.classList.add("ec-compact-summary");
           holder.innerHTML='<header class="ec-compact-head"><span>TWÓJ WYBRANY PAKIET</span><h3>'+escapeTemplateText(p.name)+'</h3><p>'+escapeTemplateText(p.structure)+'</p></header>'+templateRow+
             compactDetails("ec-summary-scope","Wybrana konfiguracja",configRows,opened("ec-summary-scope"))+link+project+services+compactPayments(a,b)+
-            '<p class="ec-compact-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p><button type="button" class="ec-compact-pdf" id="ec-download-pdf" aria-expanded="false" aria-controls="ec-pdf-lead"><svg class="ec-pdf-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg><span>Pobierz wycenę w PDF</span><span class="ec-pdf-chevron" aria-hidden="true">⌄</span></button><p class="ec-compact-note">Otrzymaj indywidualną wycenę na swój adres e-mail.</p>'+pdfLeadMarkup();
+            '<p class="ec-compact-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p><button type="button" class="ec-compact-pdf" id="ec-download-pdf" aria-expanded="false" aria-controls="ec-pdf-lead"><svg class="ec-pdf-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg><span>Pobierz wycenę w PDF</span></button><p class="ec-compact-note">Otrzymaj indywidualną wycenę na swój adres e-mail.</p>'+pdfLeadMarkup();
         }
         let wizardStep = 0;
         let directSummaryMode = false;
@@ -1707,13 +1707,42 @@
         }
         let pdfSending=false;
         function pdfLeadMarkup(){
-          return '<section id="ec-pdf-lead" class="ec-pdf-lead" hidden><h4>Wyślij wycenę na swój e-mail</h4><p>Uzupełnij dane kontaktowe, a otrzymasz wycenę w formacie PDF. Oferta jest ważna przez 30 dni.</p><form id="ec-pdf-form"><label for="ec-pdf-name">Imię i nazwisko *</label><input id="ec-pdf-name" name="pdf_name" autocomplete="name" maxlength="160" required placeholder="Jan Kowalski"><label for="ec-pdf-email">Adres e-mail *</label><input id="ec-pdf-email" name="pdf_email" type="email" autocomplete="email" maxlength="254" required placeholder="twoj@email.pl"><label for="ec-pdf-phone">Numer telefonu *</label><input id="ec-pdf-phone" name="pdf_phone" type="tel" autocomplete="tel" maxlength="40" required placeholder="+48 000 000 000"><label class="ec-pdf-privacy" for="ec-pdf-privacy"><input id="ec-pdf-privacy" type="checkbox" required><span>Potwierdzam zapoznanie się z informacjami o przetwarzaniu danych osobowych. * <a href="https://eniverse.pl/polityka-prywatnosci/" target="_blank" rel="noopener noreferrer">Polityka prywatności</a></span></label><button type="submit" class="ec-pdf-send">Otrzymaj wycenę</button><p class="ec-compact-note">Otrzymanie wyceny nie zobowiązuje do zakupu.</p></form><p id="ec-pdf-status" role="status" aria-live="polite" hidden></p></section>';
+          return '<section id="ec-pdf-lead" class="ec-pdf-lead" hidden><div class="ec-pdf-lead-inner"><div id="ec-pdf-intro"><h4>Wyślij wycenę na swój e-mail</h4><p>Uzupełnij dane kontaktowe, a otrzymasz wycenę w formacie PDF. Oferta jest ważna przez 30 dni.</p></div><form id="ec-pdf-form"><label for="ec-pdf-name">Imię i nazwisko *</label><input id="ec-pdf-name" name="pdf_name" autocomplete="name" maxlength="160" required placeholder="Jan Kowalski"><label for="ec-pdf-email">Adres e-mail *</label><input id="ec-pdf-email" name="pdf_email" type="email" autocomplete="email" maxlength="254" required placeholder="twoj@email.pl"><label for="ec-pdf-phone">Numer telefonu *</label><input id="ec-pdf-phone" name="pdf_phone" type="tel" autocomplete="tel" maxlength="40" required placeholder="+48 000 000 000"><label class="ec-pdf-privacy" for="ec-pdf-privacy"><input id="ec-pdf-privacy" type="checkbox" required><span>Potwierdzam zapoznanie się z informacjami o przetwarzaniu danych osobowych. * <a href="https://eniverse.pl/polityka-prywatnosci/" target="_blank" rel="noopener noreferrer">Polityka prywatności</a></span></label><button type="submit" class="ec-pdf-send">Otrzymaj wycenę</button><p class="ec-compact-note">Otrzymanie wyceny nie zobowiązuje do zakupu.</p></form><p id="ec-pdf-status" role="status" aria-live="polite" hidden></p></div></section>';
         }
         function togglePdfLead(button){
           const panel=q("#ec-pdf-lead");if(!panel)return;
-          panel.hidden=!panel.hidden;
-          button.setAttribute("aria-expanded",String(!panel.hidden));
-          if(!panel.hidden){panel.scrollIntoView({block:"nearest"});panel.querySelector("input")?.focus({preventScroll:true});}
+          const opening=button.getAttribute("aria-expanded")!=="true";
+          const startHeight=panel.hidden?0:panel.getBoundingClientRect().height;
+          const startOpacity=panel.hidden?0:Number(getComputedStyle(panel).opacity);
+          const previous=panel._ecPdfAnimation;
+          if(previous){previous.onfinish=null;previous.cancel();panel._ecPdfAnimation=null;}
+          button.setAttribute("aria-expanded",String(opening));
+          if(opening){panel.hidden=false;panel.inert=false;}
+          else {if(panel.contains(document.activeElement))button.focus({preventScroll:true});panel.inert=true;}
+          const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const finish=()=>{
+            panel.hidden=!opening;
+            panel.inert=!opening;
+            panel.style.overflow="";
+            if(opening&&panel.isConnected&&document.activeElement===button){
+              const first=panel.querySelector("#ec-pdf-form:not([hidden]) input");
+              first?.focus({preventScroll:true});
+              (first||panel).scrollIntoView({block:"nearest",behavior:reduce?"instant":"smooth"});
+            }
+          };
+          if(reduce||typeof panel.animate!=="function"){finish();return;}
+          const endHeight=opening?panel.scrollHeight:0;
+          panel.style.overflow="hidden";
+          const animation=panel.animate([{height:startHeight+"px",opacity:startOpacity},{height:endHeight+"px",opacity:opening?1:0}],{duration:opening?340:270,easing:"cubic-bezier(0.22, 1, 0.36, 1)",fill:"both"});
+          panel._ecPdfAnimation=animation;
+          animation.onfinish=()=>{
+            if(panel._ecPdfAnimation!==animation)return;
+            panel._ecPdfAnimation=null;
+            // Hide a closed panel before dropping its animated height to avoid a flash.
+            if(!opening)panel.hidden=true;
+            animation.cancel();
+            finish();
+          };
         }
         q("#ec-summary").addEventListener("input",event=>{
           if(event.target.id==="ec-pdf-phone"||event.target.id==="ec-pdf-name")event.target.setCustomValidity("");
@@ -1743,7 +1772,9 @@
             const capability=response.ok?await response.json():null;
             if(capability?.styled_pdf_form!==true)throw Error("Wysyłka wycen PDF wymaga aktualizacji wtyczki. Skontaktuj się z agencją.");
             await sendToCF7(values,"#eniverse-pdf-form");
-            form.hidden=true;status.textContent="Dziękujemy za zainteresowanie! Wycena została przyjęta do wysyłki na adres "+values.client_email+". Sprawdź swoją skrzynkę pocztową.";
+            form.hidden=true;
+            const intro=form.closest("#ec-pdf-lead")?.querySelector("#ec-pdf-intro");if(intro)intro.hidden=true;
+            status.textContent="Dziękujemy za zainteresowanie! Wycena została przyjęta do wysyłki na adres "+values.client_email+". Sprawdź swoją skrzynkę pocztową.";
             form.reset();
           }catch(error){status.textContent=error.message||"Nie udało się wysłać wyceny. Spróbuj ponownie.";}
           finally{pdfSending=false;button.disabled=false;button.textContent="Otrzymaj wycenę";}
