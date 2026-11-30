@@ -23,11 +23,12 @@ function eniverse_quote_pdf_model($encoded) {
     return $m;
 }
 class Eniverse_Quote_PDF {
-    private $pages=array(), $s='', $y=0, $date='';
+    private $pages=array(), $s='', $y=0, $date='', $valid_until='';
     private $special=array('Ą'=>'Aogonek','ą'=>'aogonek','Ć'=>'Cacute','ć'=>'cacute','Ę'=>'Eogonek','ę'=>'eogonek','Ł'=>'Lslash','ł'=>'lslash','Ń'=>'Nacute','ń'=>'nacute','Ó'=>'Oacute','ó'=>'oacute','Ś'=>'Sacute','ś'=>'sacute','Ź'=>'Zacute','ź'=>'zacute','Ż'=>'Zdotaccent','ż'=>'zdotaccent','–'=>'endash','—'=>'emdash','×'=>'multiply','„'=>'quotedblbase','”'=>'quotedblright','“'=>'quotedblleft','’'=>'quoteright','…'=>'ellipsis','•'=>'bullet','é'=>'eacute','ü'=>'udieresis','ö'=>'odieresis','ä'=>'adieresis','ß'=>'germandbls','á'=>'aacute','č'=>'ccaron','ř'=>'rcaron','š'=>'scaron','ž'=>'zcaron');
     private $codes=array(), $unicode=array();
-    public function __construct($date='') {
+    public function __construct($date='', $valid_until='') {
         $this->date=is_string($date)&&preg_match('/^\d{2}\.\d{2}\.\d{4}$/D',$date)?$date:'';
+        $this->valid_until=is_string($valid_until)&&preg_match('/^\d{2}\.\d{2}\.\d{4}$/D',$valid_until)?$valid_until:'';
         $i=128;
         foreach ($this->special as $ch=>$glyph) { $this->codes[$ch]=$i; $this->unicode[$i]=$ch; $i++; }
         $this->page();
@@ -77,8 +78,9 @@ class Eniverse_Quote_PDF {
         $this->s='';$this->y=85;
         $this->txt(40,39,'eniverse',22,true);$this->txt(40+$this->width('eniverse',22,true),39,'.',22,true,'0.867 0.024 0.161');
         $this->txt(555-$this->width('WYCENA PROJEKTU',10,true),36,'WYCENA PROJEKTU',10,true);
-        if ($this->date!=='') $this->txt(555-$this->width($this->date,9),46,$this->date,9,false,'0.30 0.35 0.39');
-        $this->rect(40,52,515,2.4,'0.867 0.024 0.161');
+        if ($this->date!=='') {$label='Data wygenerowania: '.$this->date;$this->txt(555-$this->width($label,9),46,$label,9,false,'0.30 0.35 0.39');}
+        if ($this->valid_until!=='') {$label='Oferta ważna do: '.$this->valid_until;$this->txt(555-$this->width($label,9,true),57,$label,9,true,'0.867 0.024 0.161');}
+        $this->rect(40,63,515,2.4,'0.867 0.024 0.161');
     }
     private function room($h) {if ($this->y+$h>790) $this->page();}
     public function serviceSection() {if ($this->y>480) $this->page();}
@@ -187,7 +189,14 @@ class Eniverse_Quote_PDF {
     }
 }
 function eniverse_quote_pdf_generate($m) {
-    $p=new Eniverse_Quote_PDF($m['quote_date']??'');$p->hero($m);
+    // Never use client-provided dates for the validity period.
+    $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Warsaw'));
+    $p=new Eniverse_Quote_PDF($m['quote_date']??$now->format('d.m.Y'),$m['valid_until']??$now->modify('+30 days')->format('d.m.Y'));
+    if (!empty($m['quote_contact']) && is_array($m['quote_contact'])) {
+        $p->title('Oferta przygotowana dla');
+        foreach (array('name','phone','email') as $key) if (!empty($m['quote_contact'][$key])) $p->paragraph($m['quote_contact'][$key],10);
+    }
+    $p->hero($m);
     $p->title('01. Wybrana konfiguracja');$p->configGrid($m['config']);
     $p->title('02. Szczegółowa wycena');$p->rows($m['project']);
     if ($m['cyc']) {$p->serviceSection();$p->title('03. Wybrane usługi');$p->rows($m['cyc']);$p->paragraph('Usługi rozliczane od uruchomienia strony.');}
@@ -202,6 +211,7 @@ function eniverse_quote_pdf_generate($m) {
     foreach ($stages as $title=>$rows) if ($rows) {$p->stage($title);$p->rows($rows);}
     $p->title('Zakres w cenie pakietu');$p->columns($m['included']);
     $p->paragraph('Wszystkie ceny są kwotami netto. Należy doliczyć 23% VAT.');
+    $p->paragraph('Niniejsza oferta jest ważna przez 30 dni od daty jej wygenerowania.');
     $p->paragraph('Dokument stanowi wstępną wycenę i nie jest zobowiązaniem do zakupu.');
     return $p->finish();
 }
@@ -209,10 +219,13 @@ function eniverse_quote_pdf_filename($m) {
     $slug=sanitize_title($m['package']);return 'Eniverse-Wycena-'.($slug?:'strony').'.pdf';
 }
 add_action('rest_api_init',function(){
-    register_rest_route('eniverse/v1','/quote-pdf',array('methods'=>'POST','permission_callback'=>'__return_true','callback'=>function($request){
-        $m=eniverse_quote_pdf_model($request->get_param('quote_layout'));
-        if (!$m) return new WP_Error('eniverse_invalid_quote','Niepoprawna konfiguracja wyceny.',array('status'=>400));
-        $response=new WP_REST_Response(array('filename'=>eniverse_quote_pdf_filename($m),'pdf'=>base64_encode(eniverse_quote_pdf_generate($m))),200);
-        $response->header('Cache-Control','no-store');return $response;
-    }));
+    register_rest_route('eniverse/v1','/quote-pdf',array(
+        array('methods'=>'GET','permission_callback'=>'__return_true','callback'=>function(){
+            $response=new WP_REST_Response(array('lead_pdf'=>true),200);
+            $response->header('Cache-Control','no-store');return $response;
+        }),
+        array('methods'=>'POST','permission_callback'=>'__return_true','callback'=>function(){
+            return new WP_Error('eniverse_pdf_contact_required','Aby otrzymać wycenę PDF, uzupełnij formularz kontaktowy kalkulatora.',array('status'=>410));
+        })
+    ));
 });
