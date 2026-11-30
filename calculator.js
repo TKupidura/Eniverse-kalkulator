@@ -2,10 +2,34 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
+        root.dataset.calculatorBuild = "20261130-22";
         const production = root.dataset.mode === "production";
-        const q = (s) => root.querySelector(s),
-          all = (s) => [...root.querySelectorAll(s)],
+        let galleryPortal = null;
+        const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
+          all = (s) => [...root.querySelectorAll(s), ...(galleryPortal ? galleryPortal.querySelectorAll(s) : [])],
           money = (n) => new Intl.NumberFormat("pl-PL", {useGrouping:"always"}).format(n) + " zł netto";
+        // Okres opłaty i rozliczenia — źródło: pricing.js.
+        function normalizePeriod(value,fallback=""){
+          if(value===undefined||value===null)return fallback;
+          const v=String(value).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l");
+          if(!v)return "";
+          if(["miesiecznie","miesiac","miesieczna","miesieczny","mies","mies.","mc","m-c","monthly","/ mies.","/ miesiac"].includes(v))return "miesiecznie";
+          if(["rocznie","rok","roczna","roczny","annual","yearly","/ rok"].includes(v))return "rocznie";
+          throw Error("Niepoprawny okresOplaty: "+value+"; użyj miesiecznie, rocznie albo pustego tekstu.");
+        }
+        const periodOf=(item,fallback="")=>normalizePeriod(item?.okresOplaty,fallback);
+        const periodSuffix=period=>period==="miesiecznie"?" / mies.":period==="rocznie"?" / rok":"";
+        const rateMoney=(amount,period)=>money(amount)+periodSuffix(period);
+        const roundMoney=n=>Math.round((n+Number.EPSILON)*100)/100;
+        const periodFactor=(period,n)=>period==="miesiecznie"?n:period==="rocznie"?n/12:1;
+        const periodTotal=(amount,period,n)=>roundMoney(amount*periodFactor(period,n));
+        const firstPayment=(amount,period,n)=>period==="rocznie"?periodTotal(amount,period,Math.min(n,12)):roundMoney(amount);
+        const billingRate=(amount,source,target)=>!source||source===target?amount:roundMoney(amount*(target==="rocznie"?12:1/12));
+        const variantDelta=(items,selected,base,n)=>{
+          const x=items[selected],b=items[base],period=periodOf(x);
+          const total=Math.max(0,periodTotal(x.cena,period,n)-periodTotal(b.cena,periodOf(b),n));
+          return roundMoney(total/periodFactor(period,n));
+        };
         // Jedno źródło oferty: walidacja struktury i normalizacja danych.
         function validatePricing(c) {
           if (!c || typeof c !== "object") throw Error("Brak cennika");
@@ -17,9 +41,10 @@
             const ids=new Set();
             for(const x of c[key]){
               if(!x || !idOK(x.id) || ids.has(x.id) || (key!=="pakiety"&&!nameOK(x.nazwa)) || !(key==="pakiety"&&x.id==="mini"?true:priceOK(x.cena))) throw Error("Niepoprawna pozycja: "+key);
+              if(!(key==="pakiety"&&x.id==="mini"))periodOf(x);
               ids.add(x.id);
             }
-            if(ordered && c[key].some((x,i)=>i && x.cena<c[key][i-1].cena)) throw Error("Warianty muszą być uporządkowane wg ceny: "+key);
+            // Kolejność wariantów określa zakres, a nie nominalną cenę o różnych okresach.
           };
           for(const k of ["pakiety","dodatki","marketing","uslugiRoczne"])list(k);
           for(const k of ["seo","kontakt","szkolenia"])list(k,true);
@@ -27,7 +52,12 @@
             if(!Number.isInteger(p.revisions) || p.revisions<0 || !["subscription","optional","year"].includes(p.hosting)) throw Error("Niepoprawny zakres pakietu: "+p.id);
             if(p.id==="mini"){
               const a=p.platnosc;
-              if(p.id!=="mini" || !a || !priceOK(a.miesiecznie)||!Number.isInteger(a.miesiecznie)||!priceOK(a.roczniePromocja)||!priceOK(a.rocznieRegularna)||a.roczniePromocja>a.rocznieRegularna) throw Error("Niepoprawne stawki abonamentu");
+              if(!a || !priceOK(a.miesiecznie)||!priceOK(a.roczniePromocja)||!priceOK(a.rocznieRegularna)) throw Error("Niepoprawne stawki abonamentu");
+              const periods=a.okresOplaty||{};
+              normalizePeriod(periods.miesiecznie,"miesiecznie");
+              const promo=billingRate(a.roczniePromocja,normalizePeriod(periods.roczniePromocja,"rocznie"),"rocznie");
+              const regular=billingRate(a.rocznieRegularna,normalizePeriod(periods.rocznieRegularna,"rocznie"),"rocznie");
+              if(promo>regular)throw Error("Cena promocyjna abonamentu nie może przekraczać regularnej.");
             }
           }
           const reserved=new Set(["training","sections","pages","seo","contact","revisions","billing","hosting","care","languages","templateId","annual"]);
@@ -42,6 +72,9 @@
           }
           if(!c.rozbudowa || typeof c.rozbudowa!=="object") throw Error("Brak rozbudowy");
           for(const [key,x] of Object.entries(c.rozbudowa))if(!["dodatkowaSekcja","dodatkowaPodstrona","dodatkowyJezyk","dodatkowaRundaPoprawek"].includes(key)||!x||!nameOK(x.nazwa)||!priceOK(x.cena))throw Error("Niepoprawna rozbudowa: "+key+"; nowe usługi dodawaj do dodatki");
+          Object.values(c.rozbudowa).forEach(x=>periodOf(x));
+          const miniDeposit=c.pakiety.find(p=>p.id==="mini")?.zaliczka;
+          if(miniDeposit!==undefined&&(!miniDeposit||typeof miniDeposit.aktywna!=="boolean"||!priceOK(miniDeposit.progKwotowy)||typeof miniDeposit.procent!=="number"||!Number.isFinite(miniDeposit.procent)||miniDeposit.procent<0||miniDeposit.procent>100))throw Error("Niepoprawne ustawienia zaliczki Abonamentu");
           const u=c.ustawienia;
           if(!u||!Number.isInteger(u.okresAbonamentu)||u.okresAbonamentu<1||u.okresAbonamentu>120||
              typeof u.zaliczkaProcent!=="number"||!Number.isFinite(u.zaliczkaProcent)||u.zaliczkaProcent<0||u.zaliczkaProcent>100||
@@ -63,6 +96,63 @@
           root.innerHTML='<p class="ec-pricing-error">Aktualnie brak dostępnych pakietów.</p>';
           return;
         }
+        // Galeria poza hierarchią warstw Elementora, z zachowaniem lokalnego zakresu CSS.
+        if (production) {
+          const gallery = root.querySelector("#ec-template-modal");
+          const wizard = root.querySelector("#ec-modal-stage");
+          if (gallery && wizard) {
+            galleryPortal = document.createElement("dialog");
+            galleryPortal.id = "eni-calc-portal";
+            galleryPortal.dataset.build = "20261127-19";
+            galleryPortal.setAttribute("aria-label","Konfigurator Eniverse");
+            galleryPortal.addEventListener("cancel",event=>{
+              event.preventDefault();
+              if(!q("#ec-template-modal").hidden)closeTemplateDialog();
+              else if(!q("#ec-modal-stage").hidden)close();
+            });
+            galleryPortal.hidden = true;
+            document.body.append(galleryPortal);
+            galleryPortal.append(wizard,gallery);
+          }
+          // Pełna szerokość widocznego dokumentu, bez szerokości pionowego scrollbara.
+          const page = root.querySelector("#ec-demo-page");
+          const fitPricingBackground = () => {
+            if (!page || page.hidden || !root.getClientRects().length) return;
+            const viewportWidth = document.documentElement.clientWidth;
+            const rootLeft = root.getBoundingClientRect().left + window.scrollX;
+            if (viewportWidth <= 0) return;
+            page.style.setProperty("--ec-full-width", viewportWidth + "px");
+            page.style.setProperty("--ec-full-left", (-rootLeft) + "px");
+          };
+          let backgroundFrame = 0;
+          const scheduleBackground = () => {
+            cancelAnimationFrame(backgroundFrame);
+            backgroundFrame = requestAnimationFrame(fitPricingBackground);
+          };
+          fitPricingBackground();
+          window.addEventListener("resize", scheduleBackground, { passive:true });
+          window.addEventListener("load", scheduleBackground);
+          if (typeof ResizeObserver === "function") {
+            const backgroundObserver = new ResizeObserver(scheduleBackground);
+            backgroundObserver.observe(root);
+            backgroundObserver.observe(document.documentElement);
+          }
+        }
+        function syncModalPortal(){
+          if(!galleryPortal)return;
+          const closed=q("#ec-modal-stage").hidden && q("#ec-template-modal").hidden;
+          if(closed){
+            if(galleryPortal.open && typeof galleryPortal.close==="function")galleryPortal.close();
+            galleryPortal.hidden=true;
+            galleryPortal.dataset.layer="closed";
+            return;
+          }
+          galleryPortal.hidden=false;
+          if(typeof galleryPortal.showModal==="function" && !galleryPortal.open){
+            try{galleryPortal.showModal();}catch(error){console.error("Eniverse: nie udało się otworzyć natywnego modala",error);}
+          }
+          galleryPortal.dataset.layer=galleryPortal.matches(":modal")?"top-layer":"fallback";
+        }
         const settings=cennik.ustawienia;
         const months=settings.okresAbonamentu;
         const depositPercent=settings.zaliczkaProcent;
@@ -83,11 +173,16 @@
         const contactConfig=variants(cennik.kontakt,"Bez dodatkowego kontaktu");
         const trainingConfig=variants(cennik.szkolenia,"Brak szkolenia");
         const indexOfVariant=(list,id)=>Math.max(0,list.findIndex(x=>x.id===id));
-        const seo=seoConfig.map(x=>[x.nazwa,x.opis||"",x.cena]);
-        const contacts=contactConfig.map(x=>[x.nazwa,x.opis||"",x.cena]);
-        const trainingOptions=trainingConfig.map(x=>[x.nazwa,x.cena]);
+        const seo=seoConfig.map(x=>[x.nazwa,x.opis||"",x.cena,periodOf(x)]);
+        const contacts=contactConfig.map(x=>[x.nazwa,x.opis||"",x.cena,periodOf(x)]);
+        const trainingOptions=trainingConfig.map(x=>[x.nazwa,x.cena,periodOf(x)]);
         const abo=cennik.pakiety.find(p=>p.id==="mini")?.platnosc;
-        const aboPricing={monthly:abo?.miesiecznie??0,annual:abo?.roczniePromocja??0,regularAnnual:abo?.rocznieRegularna??0};
+        const aboUnits={monthly:normalizePeriod(abo?.okresOplaty?.miesiecznie,"miesiecznie"),annual:normalizePeriod(abo?.okresOplaty?.roczniePromocja,"rocznie"),regularAnnual:normalizePeriod(abo?.okresOplaty?.rocznieRegularna,"rocznie")};
+        const aboPricing={
+          monthly:billingRate(abo?.miesiecznie??0,aboUnits.monthly,"miesiecznie"),
+          annual:billingRate(abo?.roczniePromocja??0,aboUnits.annual,"rocznie"),
+          regularAnnual:billingRate(abo?.rocznieRegularna??0,aboUnits.regularAnnual,"rocznie")
+        };
         // Treści i zakres opisowy pochodzą z boxa HTML. Cennik zawiera tylko dane ofertowe.
         const packages=activePricing.map(p=>{
           const card=cardElements.find(x=>x.dataset.ecPlan===p.id),d=card.dataset;
@@ -117,7 +212,7 @@
         const hostingText = p => {
           const base=annualServices.filter(x=>annualIncluded(p,x.id));
           if(base.length) return base.map(x=>x.nazwa).join(" + ")+(p.recurring?" na okres abonamentu":" w cenie na pierwszy rok");
-          return annualServices.some(x=>annualAvailable(p,x.id))?"Usługi roczne opcjonalne, płatne z góry":"";
+          return annualServices.some(x=>annualAvailable(p,x.id))?"Usługi opcjonalne według wybranego okresu opłaty":"";
         };
         // Ceny dodatków: stawki netto z pricing.js.
         const extraServices=cennik.dodatki.map(x=>[x.id,x.nazwa,x.cena,Array.isArray(x.wPakietach)]);
@@ -125,9 +220,14 @@
         const serviceConfigs=new Map([...cennik.dodatki,...cennik.marketing].map(x=>[x.id,x]));
         const serviceIncluded=(p,id)=>!!serviceConfigs.get(id)?.wPakietach?.includes(p.id);
         const serviceAvailable=(p,id)=>serviceIncluded(p,id)||!serviceConfigs.get(id)?.dostepneWPakietach||serviceConfigs.get(id).dostepneWPakietach.includes(p.id);
-        const annualServices=cennik.uslugiRoczne;
-        const annualHosting=annualServices.find(x=>x.id==="hosting")?.cena??0;
-        const annualCare=annualServices.find(x=>x.id==="care")?.cena??0;
+        // Każda usługa ma okres wyłącznie z pricing.js — bez domyślnego roku.
+        const annualServices=cennik.uslugiRoczne.map(x=>({...x,okresOplaty:periodOf(x)}));
+        const serviceRateLabel=x=>rateMoney(x.cena,periodOf(x));
+        const careConfig=annualServices.find(x=>x.id==="care");
+        root.dataset.carePeriod=careConfig?.okresOplaty??"";
+        root.dataset.careRate=careConfig?serviceRateLabel(careConfig):"";
+        const annualHosting=annualServices.find(x=>x.id==="hosting");
+        const annualCare=annualServices.find(x=>x.id==="care");
         const annualIncluded=(p,id)=>!!annualServices.find(x=>x.id===id)?.wPakietach?.includes(p.id)||(annualServices.some(x=>x.id===id)&&(id==="hosting"?p.hosting!=="optional":id==="care"&&p.hosting==="year"));
         const annualAvailable=(p,id)=>annualIncluded(p,id)||!annualServices.find(x=>x.id===id)?.dostepneWPakietach||annualServices.find(x=>x.id===id).dostepneWPakietach.includes(p.id);
         const annualSelected=(p,st,id)=>annualAvailable(p,id)&&(annualIncluded(p,id)||!!st.annual[id]);
@@ -139,15 +239,19 @@
         const pagePrice=expansion.dodatkowaPodstrona?.cena??0;
         const revisionPrice=expansion.dodatkowaRundaPoprawek?.cena??0;
         // Etykiety statycznego HTML korzystają z tego samego źródła cen co wycena.
-        const displayPrices = {...aboPricing, hostingWithCare:annualHosting + annualCare};
+        const displayPrices = {...aboPricing};
+        // Rozliczenia Abonamentu mają stałe tryby; stawki przeliczane do ich okresów, puste pole ukrywa dopisek.
+        const aboUnit=key=>aboUnits[key]===""?"":key==="monthly"?"miesiecznie":"rocznie";
+        const hostingRates=[annualHosting,annualCare].filter(Boolean).map(x=>x.nazwa+": "+rateMoney(x.cena,periodOf(x))).join("; ");
         all("[data-contract-period]").forEach(el=>el.textContent=contractPeriod);
         all("[data-cennik]").forEach(el => {
-          el.textContent = money(displayPrices[el.dataset.cennik]) + (el.dataset.cennikSuffix || "");
+          const key=el.dataset.cennik;
+          el.textContent = key==="hostingWithCare"?hostingRates:rateMoney(displayPrices[key],aboUnit(key));
         });
         q("#ec-mini-monthly-price").textContent = money(aboPricing.monthly);
         q("#ec-mini-annual-price").textContent = money(aboPricing.annual);
-        q("#ec-monthly-rate").textContent = money(aboPricing.monthly) + " / mies.";
-        q("#ec-annual-rate").textContent = money(aboPricing.annual) + " / rok · promocja";
+        q("#ec-monthly-rate").textContent = rateMoney(aboPricing.monthly,aboUnit("monthly"));
+        q("#ec-annual-rate").textContent = rateMoney(aboPricing.annual,aboUnit("annual")) + " · promocja";
         const languageChoices = [
           "Angielski","Niemiecki","Ukraiński","Francuski","Hiszpański",
           "Włoski","Czeski","Niderlandzki","Portugalski","Szwedzki",
@@ -198,15 +302,22 @@
             seen.add(p.id);
             const fields={
               price:money(p.price).replace(" zł netto",""),
-              monthly:String(aboPricing.monthly),annual:String(aboPricing.annual),
+              monthly:money(aboPricing.monthly).replace(" zł netto",""),annual:money(aboPricing.annual).replace(" zł netto",""),
               regularAnnual:money(aboPricing.regularAnnual).replace(" netto",""),
               revisions:p.revisions?p.revisions+" w cenie":"Brak w cenie"
             };
             card.querySelectorAll("[data-card-field]").forEach(el=>{
               const key=el.dataset.cardField;
               if(Object.hasOwn(fields,key))el.textContent=fields[key];
-              if(key==="regularAnnual")el.setAttribute("aria-label","Poprzednia cena: "+fields[key]+" netto za rok");
+              if(key==="regularAnnual"){el.textContent=fields[key]+periodSuffix(aboUnit(key));el.setAttribute("aria-label","Poprzednia cena: "+rateMoney(aboPricing.regularAnnual,aboUnit(key)));}
             });
+            const unitNodes=[...card.querySelectorAll("[data-card-unit]")];
+            if(!unitNodes.length){
+              const priceUnit=card.querySelector('[data-card-field="price"]')?.nextElementSibling;
+              if(priceUnit){priceUnit.dataset.cardUnit="price";unitNodes.push(priceUnit);}
+              card.querySelectorAll(".enp-abo-unit").forEach((el,i)=>{el.dataset.cardUnit=i===0?"monthly":"annual";unitNodes.push(el);});
+            }
+            unitNodes.forEach(el=>{const key=el.dataset.cardUnit;el.textContent="zł netto"+periodSuffix(key==="price"?periodOf(p):aboUnit(key));});
             card.querySelectorAll("[data-card-hosting]").forEach(el=>el.hidden=!annualServices.some(x=>x.id==="hosting"&&annualIncluded(p,x.id)));
             card.querySelectorAll("[data-card-training-reference]").forEach(el=>{
               el.hidden=!cennik.szkolenia.length;
@@ -238,6 +349,8 @@
           });
           q(".ec-package-group--entry").hidden=!cardElements.some(c=>!c.hidden&&c.closest("#ec-entry-packages"));
           q(".ec-package-group--main").hidden=!cardElements.some(c=>!c.hidden&&c.closest("#ec-packages"));
+          const mainHeading=q(".ec-package-group--main .ec-price-group-heading strong");
+          if(mainHeading)mainHeading.textContent=packages.some(p=>!p.recurring&&periodOf(p))?"PAKIETY STRON INTERNETOWYCH":"PAKIETY JEDNORAZOWE";
         }
         bindCards();
 
@@ -359,19 +472,134 @@
                 '<div class="ec-template-select-actions"><button class="ec-template-preview-action" type="button" data-template-preview="'+t.id+'" aria-label="Zobacz podgląd szablonu '+escapeTemplateText(t.name)+'">Zobacz podgląd</button>'+'</div>' +
               '</div>'
             ).join('') +
-            '<label class="ec-template-select-option ec-template-select-empty ec-template-select-later">' +
-              '<input type="radio" name="ec-template-choice" value="later" '+(selected==="later"?'checked ':'')+'>' +
-              '<span><strong>Szablon wybiorę później</strong><small>Wybierz tę opcję świadomie, jeśli decyzję podejmiesz później. Formularz zostanie odblokowany.</small></span></label>';
+            '<div class="ec-template-select-card ec-template-select-card--later">' +
+              '<label class="ec-template-select-option">' +
+                '<input type="radio" name="ec-template-choice" value="later" '+(selected==="later"?'checked ':'')+'>' +
+                '<span class="ec-template-select-dot ec-template-select-dot--later" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8M8 17h5"/></svg></span>' +
+                '<span class="ec-template-tile-text"><strong>Szablon wybiorę później</strong><small>Wybór opcjonalny na tym etapie</small>' +
+                '<span class="ec-template-select-description">Możesz pominąć wybór na tym etapie. Formularz zostanie odblokowany.</span></span>' +
+              '</label>' +
+            '</div>';
           q("#ec-template-selected").textContent=selected
             ? (selected==="later" ? "Wybrano: szablon wybiorę później." : "Wybrany szablon: "+templateSelectionName(selected))
             : "Nie wskazano jeszcze szablonu ani opcji wyboru później.";
         }
         let templateOpener=null, templatePreviousScroll=false, templateDialogPlanId="mini";
+        let templatesStatus = "loading", templatesError = "", templatesRequest = null;
+        const previewFrames = new Map();
+        const maxPreviewFrames = 3;
+        let previewNotice = null;
+        let previewNoticeTimer = 0;
+        let activePreviewKey = null;
+        let previewWarmTimer = 0;
+        let previewWarmId = null;
+        function cancelPreviewWarm(){clearTimeout(previewWarmTimer);previewWarmId=null;}
+        function canWarmPreview(){const n=navigator.connection;return !n?.saveData && !["slow-2g","2g","3g"].includes(n?.effectiveType) && !document.hidden;}
+        function clearPreviewNotice(){
+          clearTimeout(previewNoticeTimer);
+          previewNotice?.remove();
+          previewNotice = null;
+        }
+        function hidePreviewFrames(){
+          cancelPreviewWarm();
+          clearPreviewNotice();
+          activePreviewKey = null;
+          for(const record of previewFrames.values())record.frame.hidden=true;
+        }
+        function showPreviewNotice(t){
+          clearPreviewNotice();
+          const box=document.createElement("div");
+          box.className="ec-template-loading";
+          box.setAttribute("role","status");
+          const image=t.isBundled?t.image:templateHttpsUrl(t.thumbnail_url);
+          if(image){const img=document.createElement("img");img.src=image;img.alt="";box.append(img);}
+          const label=document.createElement("p");
+          label.textContent="Ładowanie podglądu projektu…";
+          box.append(label);
+          q("#ec-template-viewport").append(box);
+          previewNotice=box;
+          previewNoticeTimer=setTimeout(()=>{if(previewNotice===box)label.textContent="Podgląd nadal się ładuje. Możesz także otworzyć go w nowej karcie.";},10000);
+        }
+        function ensurePreviewFrame(t, warm=false){
+          const viewport=q("#ec-template-viewport");
+          const preview=t.isBundled?t.previewPath:templateHttpsUrl(t.preview_url);
+          if(!preview)return null;
+          const key=t.id+"|"+preview;
+          let record=previewFrames.get(key);
+          if(record){
+            if(!warm){previewFrames.delete(key);previewFrames.set(key,record);}
+            return {key,record};
+          }
+          // Limit 3 iframe'ów; nie usuwaj aktywnej ramki i nie wypieraj
+          // innych podglądów przez samo wskazanie kursorem przy pełnym cache.
+          if(warm && previewFrames.size>=maxPreviewFrames)return null;
+          while(previewFrames.size>=maxPreviewFrames){
+            const oldest=[...previewFrames.keys()].find(k=>k!==activePreviewKey);
+            if(!oldest)return null;
+            previewFrames.get(oldest).frame.remove();previewFrames.delete(oldest);
+          }
+          const frame=document.createElement("iframe");
+          frame.className="ec-template-project-frame";
+          frame.title="Podgląd projektu "+t.name;
+          frame.loading="eager";
+          frame.hidden=true;
+          frame.setAttribute("sandbox",t.isBundled?"allow-scripts allow-forms allow-popups":"allow-scripts");
+          frame.referrerPolicy="no-referrer";
+          record={frame,loaded:false,started:performance.now()};
+          frame.addEventListener("load",()=>{
+            if(previewFrames.get(key)!==record)return;
+            record.loaded=true;
+            const elapsed=Math.round(performance.now()-record.started);
+            root.dataset.previewLoadMs=String(elapsed);
+            root.dataset.previewTemplate=t.id;
+            if(activePreviewKey===key)clearPreviewNotice();
+          });
+          frame.src=preview;
+          previewFrames.set(key,record);
+          viewport.append(frame);
+          return {key,record};
+        }
+        function warmPreview(t){
+          if(!t||!canWarmPreview()||previewFrames.size>=maxPreviewFrames)return;
+          // Nie konkuruj z aktualnie ładowanym pełnym projektem.
+          if([...previewFrames.values()].some(r=>!r.loaded))return;
+          ensurePreviewFrame(t,true);
+        }
+        function schedulePreviewWarm(t){
+          cancelPreviewWarm();
+          if(!t||!canWarmPreview())return;
+          previewWarmId=t.id;
+          previewWarmTimer=setTimeout(()=>{if(previewWarmId===t.id)warmPreview(t);previewWarmId=null;},220);
+        }
+        function displayTemplatePreview(t){
+          const viewport=q("#ec-template-viewport");
+          const preview=t.isBundled?t.previewPath:templateHttpsUrl(t.preview_url);
+          const key=preview?t.id+"|"+preview:null;
+          if(key && activePreviewKey===key && previewFrames.has(key))return;
+          hidePreviewFrames();
+          for(const node of Array.from(viewport.children)){
+            if(!node.classList.contains("ec-template-project-frame"))node.remove();
+          }
+          if(!preview){
+            const host=document.createElement("div");host.className="ec-template-static-preview";
+            host.innerHTML=templateScene(t,true);viewport.append(host);return;
+          }
+          if(q("#ec-template-modal").hidden)return;
+          const entry=ensurePreviewFrame(t);
+          if(!entry)return;
+          activePreviewKey=entry.key;
+          entry.record.frame.hidden=false;
+          if(!entry.record.loaded)showPreviewNotice(t);
+        }
         function showTemplate(index) {
           const t=templateSamples[index];
           if(!t){
             visibleTemplateIndex=-1;
-            q("#ec-template-viewport").innerHTML='<p class="ec-template-unavailable">Aktualnie brak opublikowanych szablonów. Wybierz opcję „Szablon wybiorę później”.</p>';
+            const message = templatesStatus==="loading" ? "Ładowanie projektów…" : templatesStatus==="error" ? "Nie udało się pobrać projektów z biblioteki. Spróbuj ponownie." : "Aktualnie brak opublikowanych szablonów. Wybierz opcję „Szablon wybiorę później”.";
+            hidePreviewFrames();
+            for(const record of previewFrames.values())record.frame.remove();
+            previewFrames.clear();
+            q("#ec-template-viewport").innerHTML='<div class="ec-template-unavailable" role="status"><p>'+escapeTemplateText(message)+'</p>'+(templatesStatus==="error"||templatesStatus==="empty"?'<button type="button" class="ec-template-new-tab" data-ec-template-retry>Ponów ładowanie</button>':'')+'</div>';
             q("#ec-template-configure").hidden=true;
             q("#ec-template-external").innerHTML="";
             q("#ec-template-external").hidden=true;
@@ -382,7 +610,7 @@
           external.innerHTML=templateNewTabLink(t);
           external.hidden=!external.firstElementChild;
           visibleTemplateIndex=index;
-          q("#ec-template-viewport").innerHTML=templateScene(t,true);
+          displayTemplatePreview(t);
           q("#ec-template-viewport").scrollTop=0;
 
           
@@ -400,20 +628,27 @@
         renderTemplateGallery();
         // Publiczny katalog WordPress: bez tokenów i adresów archiwów ZIP.
         // Niedostępne / puste API -> lokalna biblioteka 7 podglądów ZIP.
-        async function loadWordPressTemplates() {
-          const apiUrl=root.dataset.templatesApi ||
-            window.ENIVERSE_TEMPLATES_API ||
-            "https://eniverse.pl/wp-json/eniverse/v1/templates";
-          const resolvedApi = new URL(apiUrl, document.baseURI).href;
-          if(!templateHttpsUrl(resolvedApi))return;
+        function loadWordPressTemplates() {
+          if (templatesRequest) return templatesRequest;
+          templatesStatus="loading";
+          templatesError="";
+          if(!templateSamples.length)showTemplate(-1);
+          templatesRequest=fetchWordPressTemplates().finally(()=>{templatesRequest=null;});
+          return templatesRequest;
+        }
+        async function fetchWordPressTemplates() {
           const controller=new AbortController();
-          const timeout=setTimeout(()=>controller.abort(),6000);
+          const timeout=setTimeout(()=>controller.abort(),15000);
+          let resolvedApi="";
           try {
-            const response=await fetch(resolvedApi,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",signal:controller.signal});
-            if(!response.ok)throw new Error("API WordPress HTTP "+response.status);
+            const apiUrl=root.dataset.templatesApi || window.ENIVERSE_TEMPLATES_API || "/wp-json/eniverse/v1/templates";
+            resolvedApi=new URL(apiUrl,document.baseURI).href;
+            if(!templateHttpsUrl(resolvedApi))throw Error("Niepoprawny adres HTTPS biblioteki");
+            const response=await fetch(resolvedApi,{method:"GET",mode:"cors",credentials:"same-origin",cache:"no-store",signal:controller.signal,headers:{"Accept":"application/json"}});
+            if(!response.ok)throw Error("API WordPress HTTP "+response.status);
             const payload=await response.json();
             const data=Array.isArray(payload)?payload:payload?.templates;
-            if(!Array.isArray(data))throw new Error("Niepoprawny format API szablonów");
+            if(!Array.isArray(data))throw Error("Niepoprawny format API szablonów");
             const next=data.slice(0,100)
               .filter(t=>t&&typeof t.id==="string"&&/^wp-\d+$/.test(t.id)&&typeof t.name==="string"&&t.name.trim())
               .map(t=>({
@@ -425,24 +660,40 @@
                 preview_url:templateHttpsUrl(t.preview_url),
                 isRemote:true
               }));
-            // Publikacja szablonu z WordPress zastępuje jego lokalną wersję demo.
+            if(data.length && !next.length)throw Error("API zwróciło "+data.length+" projektów, ale żaden nie spełnia formatu id/nazwa");
+            const previousId=templateSamples[visibleTemplateIndex]?.id;
             const published=new Set(next.map(t=>t.name.trim().toLocaleLowerCase("pl-PL")));
             templateSamples=production ? next : [...next,...bundledTemplateSamples.filter(t=>!published.has(t.name.trim().toLocaleLowerCase("pl-PL")))];
+            templatesStatus=templateSamples.length?"ready":"empty";
+            root.dataset.templatesStatus=templatesStatus;
+            root.dataset.templatesCount=String(templateSamples.length);
+            delete root.dataset.templatesError;
             packages.filter(hasTemplateLibrary).map(p=>p.id).forEach(planId=>{
               const selected=states[planId].templateId;
               if(selected&&selected!=="later"&&!templateSamples.some(t=>t.id===selected))
                 states[planId].templateId="";
             });
             renderTemplateGallery();
+            const selectedId=states[templateDialogPlanId]?.templateId || previousId;
+            const index=templateSamples.findIndex(t=>t.id===selectedId);
+            if(index>=0)showTemplate(index);
             if(hasTemplateLibrary(current)&&!q("#ec-modal-stage").hidden){
               renderTemplateSelection();
               if(!q("#ec-final").hidden)summary(directSummaryMode);
             }
           } catch(error) {
-            console.warn("Eniverse: nie udało się pobrać szablonów z WordPress.",error);
+            templatesStatus="error";
+            templatesError=error?.name==="AbortError"?"Przekroczono czas oczekiwania na API":String(error?.message||error);
+            root.dataset.templatesStatus=templatesStatus;
+            root.dataset.templatesError=templatesError;
+            console.warn("Eniverse: nie udało się pobrać szablonów z WordPress.",resolvedApi,error);
+            if(!templateSamples.length)showTemplate(-1);
           } finally {clearTimeout(timeout);}
         }
         loadWordPressTemplates();
+        q("#ec-template-viewport").addEventListener("click",event=>{
+          if(event.target.closest("[data-ec-template-retry]"))loadWordPressTemplates();
+        });
         function openTemplateDialog(button) {
           templateOpener=button||null;
           const requestedPlan=!q("#ec-modal-stage").hidden
@@ -453,6 +704,8 @@
           templatePreviousScroll=document.body.classList.contains("eni-calc-scroll-locked");
           document.body.classList.add("eni-calc-scroll-locked");
           q("#ec-template-modal").hidden=false;
+          syncModalPortal();
+          if(templatesStatus==="error" || templatesStatus==="empty")loadWordPressTemplates();
           const selectedId=states[templateDialogPlanId].templateId;
           const selectedIndex=templateSamples.findIndex(t=>t.id===selectedId);
           showTemplate(selectedIndex>=0?selectedIndex:visibleTemplateIndex);
@@ -462,13 +715,31 @@
             (!q("#ec-modal-stage").hidden && !q("#ec-final").hidden)
               ? "Wybierz ten szablon i wróć do podsumowania ↗"
               : "Wybierz ten szablon i konfiguruj ↗";
-          q("#ec-template-close").focus();
+          q("#ec-template-close").focus({preventScroll:true});
         }
         function closeTemplateDialog() {
+          hidePreviewFrames();
           q("#ec-template-modal").hidden=true;
+          syncModalPortal();
           document.body.classList.toggle("eni-calc-scroll-locked",templatePreviousScroll);
-          templateOpener?.focus();
+          templateOpener?.focus({preventScroll:true});
         }
+        q("#ec-template-gallery").addEventListener("pointerover",event=>{
+          const button=event.target.closest("[data-template-index]");
+          if(button && !button.contains(event.relatedTarget))schedulePreviewWarm(templateSamples[+button.dataset.templateIndex]);
+        });
+        q("#ec-template-gallery").addEventListener("pointerout",event=>{
+          const button=event.target.closest("[data-template-index]");
+          if(button && !button.contains(event.relatedTarget))cancelPreviewWarm();
+        });
+        q("#ec-catalog").addEventListener("pointerover",event=>{
+          const button=event.target.closest("[data-templates-open]");
+          if(button && !button.contains(event.relatedTarget))schedulePreviewWarm(templateSamples[0]);
+        });
+        q("#ec-catalog").addEventListener("pointerout",event=>{
+          const button=event.target.closest("[data-templates-open]");
+          if(button && !button.contains(event.relatedTarget))cancelPreviewWarm();
+        });
         q("#ec-template-gallery").addEventListener("click",event=>{
           const button=event.target.closest("[data-template-index]");
           if(button)showTemplate(+button.dataset.templateIndex);
@@ -581,11 +852,7 @@
         }
         function trainingCharge() {
           const p = current;
-          return Math.max(
-            0,
-            trainingOptions[states[p.id].training][1] -
-              trainingOptions[trainingBase(p)][1],
-          );
+          return states[p.id].training<=trainingBase(p)?0:variantDelta(trainingConfig,states[p.id].training,trainingBase(p),p.recurring?months:12);
         }
         function fillTraining() {
           const p = current,
@@ -599,17 +866,17 @@
           q("#ec-training").innerHTML = trainingOptions
             .map((option, i) => {
               const price = option[1],
-                extra = Math.max(0, price - trainingOptions[base][1]),
+                extra = i<base?0:variantDelta(trainingConfig,i,base,p.recurring?months:12),
                 selected = i === state.training,
                 isBase = i === base,
                 label = isBase
                   ? (p.recurring ? "Domyślnie · bezpłatnie" : "W cenie pakietu")
                   : i < base
                     ? "Wariant krótszy · bez obniżenia ceny pakietu"
-                    : "Cena: " + money(price) + " · dopłata za rozszerzenie";
+                    : "Cena: " + rateMoney(price,option[2]) + " · dopłata za rozszerzenie";
               const badge = isBase
                 ? (p.recurring ? "0 zł netto" : "W cenie")
-                : extra ? "+" + money(extra) : "Bez dopłaty";
+                : extra ? "+" + rateMoney(extra,option[2]) : "Bez dopłaty";
               return `<label class="ec-option ec-interactive"><input type="radio" name="ec-training" value="${i}" ${selected ? "checked" : ""}><span><strong>${escapeTemplateText(option[0])}</strong><small>${label}</small></span><span class="ec-tag">${badge}</span></label>`;
             })
             .join("");
@@ -640,8 +907,8 @@
           q(id).innerHTML = items
             .map((x, i) => {
               const disabled = i < base,
-                extra = x[2] - items[base][2];
-              return `<label class="ec-option ec-interactive ${disabled ? "ec-dim" : ""}"><input type="radio" name="${name}" value="${i}" ${i === selected ? "checked" : ""} ${disabled ? "disabled" : ""}><span><strong>${escapeTemplateText(x[0])}</strong><small>${disabled ? "Wariant poniżej bazy pakietu" : escapeTemplateText(x[1])}</small></span><span class="ec-tag">${disabled ? "—" : extra > 0 ? "+" + money(extra) : "W cenie"}</span></label>`;
+                extra = disabled?0:variantDelta(items.map(v=>({cena:v[2],okresOplaty:v[3]})),i,base,current.recurring?months:12);
+              return `<label class="ec-option ec-interactive ${disabled ? "ec-dim" : ""}"><input type="radio" name="${name}" value="${i}" ${i === selected ? "checked" : ""} ${disabled ? "disabled" : ""}><span><strong>${escapeTemplateText(x[0])}</strong><small>${disabled ? "Wariant poniżej bazy pakietu" : escapeTemplateText(x[1])}</small></span><span class="ec-tag">${disabled ? "—" : extra > 0 ? "+" + rateMoney(extra,x[3]) : "W cenie"}</span></label>`;
             })
             .join("");
         }
@@ -707,7 +974,7 @@
           all('[name="ec-billing"]').forEach(
             (e) => (e.checked = e.value === s.billing),
           );
-          optionGroup("#ec-seo", "ec-seo", seo.map((variant,i) => [seoName(p,i), variant[1], variant[2]]), p.seo, s.seo);
+          optionGroup("#ec-seo", "ec-seo", seo.map((variant,i) => [seoName(p,i), variant[1], variant[2],variant[3]]), p.seo, s.seo);
           const availableMarketing=seoServices.filter(([key])=>serviceAvailable(p,key));
           q("#ec-seo-extras").closest(".ec-seo-services").hidden=!availableMarketing.length;
           q("#ec-seo").hidden=!cennik.seo.length;
@@ -716,7 +983,7 @@
           q("#ec-seo-extras").innerHTML = availableMarketing.map(([key,label,price,description]) =>
             '<label class="ec-addon ec-seo-addon ec-interactive">' +
             '<span class="ec-addon-content"><strong>' + escapeTemplateText(label) + '</strong><small>' + escapeTemplateText(description) +
-            (serviceIncluded(p,key)?' · W cenie pakietu':' · +' + money(price)) + '</small></span>' +
+            (serviceIncluded(p,key)?' · W cenie pakietu':' · +' + rateMoney(price,periodOf(serviceConfigs.get(key)))) + '</small></span>' +
             '<input class="ec-toggle" type="checkbox" role="switch" id="ec-seo-addon-' + key +
             '" aria-label="' + escapeTemplateText(label) + '" ' + (s[key]||serviceIncluded(p,key) ? 'checked ' : '') + (serviceIncluded(p,key)?'disabled ':'') + '>' +
             '<span class="ec-toggle-track" aria-hidden="true"></span></label>'
@@ -734,7 +1001,7 @@
           q("#ec-revisions").innerHTML = [0, 1, 2, 3]
             .map(
               (n) =>
-                `<label class="ec-option ec-interactive"><input type="radio" name="ec-revisions" value="${n}" ${n === s.revisions ? "checked" : ""}><span><strong>${n === 0 ? "Bez dodatkowych sesji" : n === 1 ? "+1 sesja" : n === 2 ? "+2 sesje" : "+3 sesje"}</strong><small>${n ? "+" + money(n * revisionPrice) + " · łącznie " + (p.revisions + n) + " sesji" : "Zakres bazowy · " + p.revisions + " sesji"}</small></span></label>`,
+                `<label class="ec-option ec-interactive"><input type="radio" name="ec-revisions" value="${n}" ${n === s.revisions ? "checked" : ""}><span><strong>${n === 0 ? "Bez dodatkowych sesji" : n === 1 ? "+1 sesja" : n === 2 ? "+2 sesje" : "+3 sesje"}</strong><small>${n ? "+" + rateMoney(n * revisionPrice,periodOf(expansion.dodatkowaRundaPoprawek)) + " · łącznie " + (p.revisions + n) + " sesji" : "Zakres bazowy · " + p.revisions + " sesji"}</small></span></label>`,
             )
             .join("");
           // Dodatki po prawej stronie listy elementów objętych pakietem.
@@ -744,7 +1011,7 @@
             const included = mayBeIncluded && !!p.includedAddons[key];
             const checked = included || !!s[key];
             return '<label class="ec-addon ec-interactive"><span class="ec-addon-content"><strong>' +
-              escapeTemplateText(label) + '</strong><small>' + (included ? 'W cenie pakietu' : '+' + money(price)) +
+              escapeTemplateText(label) + '</strong><small>' + (included ? 'W cenie pakietu' : '+' + rateMoney(price,periodOf(serviceConfigs.get(key)))) +
               '</small></span><input class="ec-toggle" type="checkbox" role="switch" id="ec-addon-' +
               key + '" ' + (checked ? 'checked ' : '') + (included ? 'disabled ' : '') +
               '><span class="ec-toggle-track" aria-hidden="true"></span></label>';
@@ -754,7 +1021,7 @@
           q("#ec-hosting").closest(".ec-section").hidden=!availableAnnual.length;
           q("#ec-hosting").innerHTML='<div class="ec-service-list">'+availableAnnual.map(x=>{
             const included=annualIncluded(p,x.id),checked=annualSelected(p,s,x.id);
-            return '<label class="ec-checkbox ec-interactive"><input type="checkbox" id="ec-annual-'+x.id+'" '+(checked?'checked ':'')+(included?'disabled ':'')+'><span><strong>'+escapeTemplateText(x.nazwa)+'</strong><small>'+(included?(p.hosting==="year"?"W cenie przez pierwszy rok":"W cenie pakietu"):money(x.cena)+" / rok"+(p.recurring?" · za okres umowy w abonamencie":""))+'</small></span></label>';
+            return '<label class="ec-checkbox ec-interactive"><input type="checkbox" id="ec-annual-'+x.id+'" '+(checked?'checked ':'')+(included?'disabled ':'')+'><span><strong>'+escapeTemplateText(x.nazwa)+'</strong><small>'+(included?(p.hosting==="year"?"W cenie przez pierwszy rok":"W cenie pakietu"):serviceRateLabel(x)+(p.recurring?" · od uruchomienia strony":""))+'</small></span></label>';
           }).join("")+'</div>';
           for(const [key,id] of [["dodatkowaSekcja","sections"],["dodatkowaPodstrona","pages"]]){
             const row=q("#ec-"+id).closest(".ec-counter-row");
@@ -775,39 +1042,41 @@
         }
         const val = (name) => q(`[name="${name}"]:checked`).value;
         function calculate() {
-          const p = current, s = states[p.id], items = [];
-          if (expansion.dodatkowaSekcja && s.sections)
-            items.push([expansion.dodatkowaSekcja.nazwa+" × "+s.sections,s.sections*sectionPrice]);
-          if (expansion.dodatkowaPodstrona && s.pages)
-            items.push([expansion.dodatkowaPodstrona.nazwa+" × "+s.pages,s.pages*pagePrice]);
-          if (s.seo > p.seo)
-            items.push([seoName(p,s.seo), seo[s.seo][2] - seo[p.seo][2]]);
-          if (s.contact > p.contact)
-            items.push([contacts[s.contact][0], contacts[s.contact][2] - contacts[p.contact][2]]);
-          if (expansion.dodatkowaRundaPoprawek && s.revisions)
-            items.push([expansion.dodatkowaRundaPoprawek.nazwa+" × "+s.revisions,s.revisions*revisionPrice]);
-          if (trainingCharge())
-            items.push(["Zmiana szkolenia: " + trainingLabel(), trainingCharge()]);
-          if(expansion.dodatkowyJezyk)(s.languages||[]).forEach(language=>items.push([expansion.dodatkowyJezyk.nazwa+": "+language,languagePrice]));
-          extraServices.forEach(([key,label,price,mayBeIncluded]) => {
-            if (serviceAvailable(p,key) && s[key] && !serviceIncluded(p,key))
-              items.push([label, price]);
-          });
-          seoServices.forEach(([key,label,price]) => {
-            if (serviceAvailable(p,key) && s[key] && !serviceIncluded(p,key)) items.push([label, price]);
-          });
-          // W pakiecie Abonament opieka jest opłacana za 12 miesięcy w ramach abonamentu.
-          if(p.recurring)annualExtras(p,s).forEach(x=>items.push([x.nazwa+" / "+contractPeriod,annualPeriods.reduce((sum,n)=>sum+prorate(x.cena,n),0)/100]));
-          const extra = items.reduce((sum,item) => sum + item[1], 0);
-          const year = p.recurring ? contractBase(s.billing) : p.price;
-          const host=p.recurring?0:annualExtras(p,s).reduce((sum,x)=>sum+x.cena,0);
-          const total = p.recurring
-            ? installmentPlan(extra, s.billing).contract
-            : year + extra + host;
-          return {
-            items, extra, year, host, total,
-            contract: p.recurring ? total : null
-          };
+          const p=current,s=states[p.id],n=p.recurring?months:12,items=[],recurringItems=[];
+          let extra=0,host=0,hostInitial=0,monthly=0,annual=0,otherInitial=0;
+          const projectBase=p.recurring?0:periodOf(p)?0:p.price;
+          function add(label,rate,period="",upfront=false,isBase=false,qty=0,unit=rate){
+            rate=roundMoney(rate);
+            if(!rate)return;
+            const total=periodTotal(rate,period,n);
+            const line=[label,total,rate,period,qty,unit];
+            if(period||upfront){
+              recurringItems.push(line);host=roundMoney(host+total);
+              hostInitial=roundMoney(hostInitial+rate);
+              if(period==="miesiecznie")monthly=roundMoney(monthly+rate);
+              else if(period==="rocznie")annual=roundMoney(annual+rate);
+              else otherInitial=roundMoney(otherInitial+rate);
+            }else if(!isBase){items.push(line);extra=roundMoney(extra+total);}
+          }
+          if(!p.recurring&&periodOf(p))add("Pakiet "+p.name,p.price,periodOf(p),true,true);
+          if(expansion.dodatkowaSekcja&&s.sections)add(expansion.dodatkowaSekcja.nazwa+" × "+s.sections,s.sections*sectionPrice,periodOf(expansion.dodatkowaSekcja),false,false,s.sections,sectionPrice);
+          if(expansion.dodatkowaPodstrona&&s.pages)add(expansion.dodatkowaPodstrona.nazwa+" × "+s.pages,s.pages*pagePrice,periodOf(expansion.dodatkowaPodstrona),false,false,s.pages,pagePrice);
+          if(s.seo>p.seo)add(seoName(p,s.seo),variantDelta(seoConfig,s.seo,p.seo,n),periodOf(seoConfig[s.seo]));
+          if(s.contact>p.contact)add(contacts[s.contact][0],variantDelta(contactConfig,s.contact,p.contact,n),periodOf(contactConfig[s.contact]));
+          if(expansion.dodatkowaRundaPoprawek&&s.revisions)add(expansion.dodatkowaRundaPoprawek.nazwa+" × "+s.revisions,s.revisions*revisionPrice,periodOf(expansion.dodatkowaRundaPoprawek),false,false,s.revisions,revisionPrice);
+          if(trainingCharge())add("Zmiana szkolenia: "+trainingLabel(),trainingCharge(),periodOf(trainingConfig[s.training]));
+          if(expansion.dodatkowyJezyk&&s.languages?.length)add(expansion.dodatkowyJezyk.nazwa+" × "+s.languages.length+" ("+s.languages.join(", ")+")",s.languages.length*languagePrice,periodOf(expansion.dodatkowyJezyk),false,false,s.languages.length,languagePrice);
+          for(const [key,label,price] of [...extraServices,...seoServices])if(serviceAvailable(p,key)&&s[key]&&!serviceIncluded(p,key))add(label,price,periodOf(serviceConfigs.get(key)));
+          annualExtras(p,s).forEach(x=>add(x.nazwa,x.cena,periodOf(x),true));
+          const year=p.recurring?contractBase(s.billing):p.price;
+          const total=p.recurring?installmentPlan(extra,s.billing).contract:roundMoney(projectBase+extra);
+          return {items,recurringItems,extra,year,host,hostInitial,monthly,annual,otherInitial,projectBase,total,contract:p.recurring?total:null};
+        }
+        function itemValue(x,n){
+          return rateMoney(x[2],x[3])+(x[4]>0?" ("+x[4]+" × "+rateMoney(x[5],x[3])+")":"");
+        }
+        function recurringText(a){
+          return [a.monthly?rateMoney(a.monthly,"miesiecznie"):"",a.annual?rateMoney(a.annual,"rocznie"):"",a.otherInitial?money(a.otherInitial):""].filter(Boolean).join(" + ");
         }
         function read() {
           const p = current,
@@ -846,28 +1115,26 @@
             ? s.billing === "annual"
               ? "rocznie, płatne z góry"
               : "miesięcznie"
-            : "jednorazowo za wykonanie";
+            : periodOf(p)==="miesiecznie"?"miesięcznie":periodOf(p)==="rocznie"?"rocznie":"";
           q("#ec-base-label").textContent = p.recurring
             ? "Abonament / rok"
-            : "Cena bazowa";
-          q("#ec-base-cost").textContent = money(a.year);
+            : periodOf(p)?"Cena projektu jednorazowa":"Cena bazowa";
+          q("#ec-base-cost").textContent = p.recurring?money(a.year):money(a.projectBase);
           q("#ec-extra").textContent = money(a.extra);
           q("#ec-project-subtotal-label").textContent = "Projekt + dodatki";
-          q("#ec-project-subtotal").textContent = money(p.price + a.extra);
+          q("#ec-project-subtotal").textContent = money(a.projectBase + a.extra);
           q("#ec-host-row").hidden = !a.host;
           q("#ec-host-label").textContent=annualCostLabel(p);
-          q("#ec-host-cost").textContent = money(a.host);
+          q("#ec-host-cost").textContent = recurringText(a);
           q("#ec-total-label").textContent =
-            p.recurring || a.host
-              ? "Łącznie w pierwszym roku"
-              : "Łącznie jednorazowo";
+            p.recurring ? "Łącznie za "+contractPeriod : "Łączna wartość projektu";
           q("#ec-total").textContent = money(a.total);
           q("#ec-paynote").textContent = p.recurring
             ? s.billing === "annual"
-              ? money(aboPricing.annual) + " / rok promocyjnie + dodatki rozłożone na raty."
+              ? rateMoney(aboPricing.annual,aboUnit("annual")) + " promocyjnie + dodatki rozłożone na raty."
               : months + " × " + money(aboPricing.monthly) + " + dodatki rozłożone na raty."
             : a.host
-              ? "Projekt, dodatki i wybrane usługi roczne płatne z góry."
+              ? "Projekt i usługi według wskazanych okresów opłat."
               : p.hosting === "year"
                 ? "Hosting i opieka w cenie na pierwszy rok."
                 : "Hosting i opieka techniczna nie są doliczone.";
@@ -878,84 +1145,90 @@
             : p.hosting === "year"
               ? "Cena hostingu po pierwszym roku do ustalenia."
               : "";
-          q("#ec-items").innerHTML = a.items.length
-            ? a.items
+          q("#ec-items").innerHTML = (a.items.length||a.recurringItems.length)
+            ? [...a.items,...a.recurringItems]
                 .map(
                   (x) =>
-                    `<div class="ec-line"><span>${escapeTemplateText(x[0])}</span><span>${money(x[1])}</span></div>`,
+                    `<div class="ec-line"><span>${escapeTemplateText(x[0])}</span><span>${escapeTemplateText(itemValue(x,p.recurring?months:12))}</span></div>`,
                 )
                 .join("")
-            : "Brak dodatków jednorazowych.";
+            : "Brak dodatków.";
           all("[data-counter]").forEach((b) => {
             const n = s[b.dataset.counter];
             b.disabled = b.dataset.delta === "-1" ? n === 0 : n === 99;
           });
         }
+        // Presentation only: consume the same calculate(), paymentInfo() and quoteModel() data as email.
+        function compactMoney(value){
+          return String(value).replace(/ zł netto/g," zł");
+        }
+        function compactRow(label,value,detail="",kind=""){
+          return '<div class="ec-compact-row'+(kind?' '+kind:'')+'"><span>'+escapeTemplateText(label)+'</span><span class="ec-compact-value">'+escapeTemplateText(compactMoney(value))+(detail?'<small>'+escapeTemplateText(compactMoney(detail))+'</small>':'')+'</span></div>';
+        }
+        function compactSum(label,value,detail=""){
+          return '<div class="ec-compact-sum"><span>'+escapeTemplateText(label)+(detail?'<small>'+escapeTemplateText(detail)+'</small>':'')+'</span><strong>'+escapeTemplateText(compactMoney(value))+'</strong></div>';
+        }
+        function compactDetails(id,label,body,open){
+          return '<details class="ec-compact-details" id="'+id+'"'+(open?' open':'')+'><summary>'+escapeTemplateText(label)+'</summary><div class="ec-compact-details-body">'+body+'</div></details>';
+        }
+        function compactPayments(a,b){
+          const blocks=[];
+          const r=compactRow;
+          const stage=(title,body)=>'<div class="ec-compact-stage"><div class="ec-compact-stage-title"><span>'+String(blocks.length+1).padStart(2,"0")+' /</span> '+escapeTemplateText(title)+'</div>'+body+'</div>';
+          if(b.deposit)blocks.push(stage("Rozpoczęcie projektu",compactSum("Zaliczka "+b.percent+"%",money(b.deposit))));
+          const launchRows=[];
+          if(b.plan&&!b.plan.annual)launchRows.push(r("Pierwsza rata pakietu i dodatków",money(b.launchProject)));
+          else launchRows.push(r(b.deposit?"Pozostałe "+Number((100-b.percent).toFixed(2))+"% "+(b.plan?"pakietu i dodatków":"projektu"):(b.plan?"Płatność za pakiet i dodatki":"Płatność za projekt"),money(b.launchProject)));
+          if(a.monthly)launchRows.push(r("Pierwszy miesiąc usług",money(a.monthly)));
+          if(a.annual)launchRows.push(r("Pierwsza opłata roczna",money(a.annual)));
+          if(a.otherInitial)launchRows.push(r("Usługi jednorazowe",money(a.otherInitial)));
+          blocks.push(stage("Uruchomienie strony",launchRows.join("")+compactSum("Do zapłaty",money(b.launch))));
+          const later=[];
+          if(b.plan&&!b.plan.annual&&b.plan.count>1){
+            const plan=b.plan;
+            if(plan.regular===plan.last)later.push(r("Kolejne raty pakietu i dodatków",rateMoney(plan.regular,"miesiecznie"),(plan.count-1)+" pozostałych rat"));
+            else {
+              if(plan.count>2)later.push(r("Kolejne raty pakietu i dodatków",rateMoney(plan.regular,"miesiecznie"),(plan.count-2)+" pozostałych równych rat"));
+              later.push(r("Ostatnia rata pakietu i dodatków",money(plan.last)));
+            }
+          }
+          if(b.plan?.annual&&b.sub.remaining.length>1)b.sub.remaining.slice(1).forEach((v,i)=>later.push(r("Płatność za pakiet — okres "+(i+2),money(v))));
+          if(a.monthly)later.push(r("Usługi miesięczne",rateMoney(a.monthly,"miesiecznie"),"Od drugiego miesiąca"));
+          if(a.annual)later.push(r("Usługi roczne",rateMoney(a.annual,"rocznie"),"Odnowienie po roku"));
+          if(b.plan&&!b.plan.annual&&b.plan.count>1&&a.monthly)later.push(compactSum("Łącznie miesięcznie podczas obowiązywania rat",rateMoney((b.plan.count===2?b.plan.last:b.plan.regular)+a.monthly,"miesiecznie"),b.plan.count>2&&b.plan.last!==b.plan.regular?"Ostatnia płatność: "+compactMoney(money(b.plan.last+a.monthly)):""));
+          if(later.length)blocks.push(stage("Kolejne okresy rozliczeniowe",later.join("")));
+          return '<section class="ec-compact-payments"><h4>Twój harmonogram płatności</h4>'+blocks.join("")+'</section>';
+        }
         function baseSummary(baseChoice) {
-          const p = current, s = states[p.id], a = calculate();
-          const project = p.price + a.extra;
-          const simpleRows = [
-            ["Pakiet", p.name],
-            ["Zakres", p.structure],
-            ...(p.recurring && !directSummaryMode && s.billing==="annual" ? [["Promocja pakietu "+p.name, money(aboPricing.annual) + " / rok zamiast " + money(aboPricing.regularAnnual) + " / rok"]] : []),
-            ...(cennik.seo.length?[["SEO",seoName(p,s.seo)]]:[]),
-            ["Dodatkowe usługi SEO", seoServices.filter(([key]) => serviceAvailable(p,key)&&s[key])
-              .map(([,label]) => label).join(", ") || "Bez dodatkowych usług"],
-            ...(cennik.kontakt.length?[["Kontakt",contacts[s.contact][0]]]:[]),
-            ...(expansion.dodatkowyJezyk?[[expansion.dodatkowyJezyk.nazwa,(s.languages||[]).join(", ")||"Bez dodatkowych języków"]]:[]),
-            ["Wybrane dodatki", a.items.length ? a.items.map(([name])=>escapeTemplateText(name)).join(", ") : "Bez dodatków"],
-            ...(annualServices.length?[["Hosting / opieka",hostingDescription(p)]]:[])
-          ];
-          const row = (label,value) =>
-            '<div class="ec-line' + (label==="Hosting / opieka" ? ' ec-summary-hosting-line' : '') +
-            '"><span>' + label + '</span><span>' + value + '</span></div>';
-          const templateRow = hasTemplateLibrary(p)
-            ? '<div class="ec-line ec-summary-template-line">' +
-                '<span>Szablon pakietu ' + escapeTemplateText(p.name) + '</span>' +
-                '<button type="button" class="ec-summary-template-name ' +
-                  (s.templateId ? 'is-selected' : 'is-required') +
-                  '" data-ec-summary-template-browse aria-label="' +
-                  (s.templateId ? 'Zmień wybrany szablon pakietu ' : 'Wybierz szablon pakietu ') + escapeTemplateText(p.name) +
-                  '">' +
-                  (s.templateId ? templateSelectionName(s.templateId) : 'Wybierz szablon') +
-                '</button>' +
-                '<span class="ec-summary-template-validation" role="alert" hidden>Pole wymagane — wybierz szablon lub zaznacz „Szablon wybiorę później”.</span>' +
-              '</div>'
-            : '';
-          const lines = simpleRows.map(([label,value]) =>
-            row(label,value) + (label==="Pakiet" ? templateRow : "")
-          ).join("");
-          const total = p.recurring ? a.contract : a.total;
-          const billingSwitch = p.recurring && directSummaryMode
-            ? '<label class="ec-summary-billing ec-existing-toggle" for="ec-summary-installments">' +
-                '<span class="ec-summary-billing-copy"><strong>Płatność w ratach</strong></span>' +
-                '<input id="ec-summary-installments" type="checkbox" role="switch" aria-label="Płatność w ratach miesięcznych"' + (s.billing==="monthly" ? ' checked' : '') + '>' +
-                '<span class="ec-switch-track" aria-hidden="true"></span></label>'
-            : '';
-          const totalValue = p.recurring && directSummaryMode && s.billing === "annual"
-            ? '<del class="ec-summary-regular-price">' + money(contractBase("annual",true)+a.extra) + '</del> <strong class="ec-summary-promo-price">' + money(total) + '</strong> <small class="ec-summary-promo-label">· promocja</small>'
-            : money(total);
-          const totalBlock = '<div class="ec-summary-total">' + billingSwitch +
-            row(p.recurring ? "Łącznie za "+contractPeriod : "Projekt i usługi łącznie",totalValue) +
-            (p.recurring ? row("Suma dodatków",money(a.extra)) + row("Rata pakietu i dodatków",directSummaryMode ? directMiniSchedule() : miniSchedule()) :
-              row("Wartość projektu z dodatkami",money(project)) +
-              (a.host ? row("Usługi roczne z góry",money(a.host)) : "")) +
-            '</div>';
-          const compactConfigureLink = directSummaryMode
-            ? '<div class="ec-direct-summary-switch">' +
-                '<span class="ec-direct-summary-prompt">Potrzebujesz skonfigurować pakiet?</span> ' +
-                '<button type="button" id="ec-direct-summary-configure" class="ec-direct-summary-configure">Przejdź do konfiguratora ↗</button>' +
-              '</div>'
-            : '';
-          const detailsHeading = '<h3>' + (directSummaryMode ? 'Co wybrano — ' : 'Twoja konfiguracja: ') + p.name + '</h3>';
-          // Podsumowanie po „Wybieram pakiet”: najpierw pełne „Co wybrano”
-          // (w tym klikalny wybór szablonu Abonament), następnie niewielki
-          // link do konfiguratora i na końcu blok rozliczenia.
-          // Standardowe podsumowanie zachowuje swoją dotychczasową strukturę.
-          q("#ec-summary").innerHTML = (directSummaryMode
-              ? detailsHeading + lines + compactConfigureLink + totalBlock
-              : detailsHeading + lines + totalBlock) +
-            '<p class="ec-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p>';
+          const p=current,s=states[p.id],a=calculate(),b=paymentInfo(a),m=quoteModel();
+          const holder=q("#ec-summary");
+          const opened=id=>!!holder.querySelector("#"+id)?.open;
+          const r=compactRow;
+          const templateRow=hasTemplateLibrary(p)
+            ? '<div class="ec-line ec-summary-template-line"><span>Szablon pakietu '+escapeTemplateText(p.name)+'</span><button type="button" class="ec-summary-template-name '+(s.templateId?'is-selected':'is-required')+'" data-ec-summary-template-browse aria-label="Wybierz szablon pakietu '+escapeTemplateText(p.name)+'">'+escapeTemplateText(s.templateId?templateSelectionName(s.templateId):"Wybierz szablon")+'</button><span class="ec-summary-template-validation" role="alert" hidden>Pole wymagane — wybierz szablon lub zaznacz „Szablon wybiorę później”.</span></div>'
+            : "";
+          const billingSwitch=p.recurring&&directSummaryMode
+            ? '<label class="ec-summary-billing ec-existing-toggle" for="ec-summary-installments"><span class="ec-summary-billing-copy"><strong>Płatność w ratach</strong></span><input id="ec-summary-installments" type="checkbox" role="switch" aria-label="Płatność w ratach miesięcznych"'+(s.billing==="monthly"?' checked':'')+'><span class="ec-switch-track" aria-hidden="true"></span></label>'
+            : "";
+          const configRows=m.config.filter(x=>!["Pakiet","Zakres bazowy","Szablon"].includes(x[0])).map(x=>r(x[0],x[1])).join("");
+          const base=p.recurring?a.year:a.projectBase;
+          const addonRows=a.items.map(x=>r(x[0],money(x[2]),x[4]>0?x[4]+" × "+money(x[5]):"")).join("");
+          const rounding=p.recurring?roundMoney(b.principal-base-a.extra):0;
+          const promotion=p.recurring&&b.plan.annual?' <del>'+escapeTemplateText(compactMoney(money(contractBase("annual",true))))+'</del>':"";
+          const baseRow=promotion?'<div class="ec-compact-row"><span>Pakiet '+escapeTemplateText(p.name)+'</span><span class="ec-compact-value">'+promotion+' <strong class="ec-compact-accent">'+escapeTemplateText(compactMoney(money(base)))+'</strong><small>Cena promocyjna</small></span></div>':r("Pakiet "+p.name,money(base),p.recurring?months+" × "+money(aboPricing.monthly):"");
+          const project='<section class="ec-compact-card"><h4>'+(p.recurring?"Wartość pakietu i dodatków":"Wartość projektu")+'</h4>'+billingSwitch+baseRow+r("Wybrane dodatki",money(a.extra))+
+            (a.items.length?compactDetails("ec-summary-addons","Zobacz szczegółową wycenę ("+a.items.length+")",addonRows,opened("ec-summary-addons")):"")+
+            (rounding?r("Korekta zaokrąglenia rat",money(rounding)):"")+
+            compactSum(p.recurring?"Łącznie za "+contractPeriod:"Łączna wartość projektu",money(b.principal))+
+            (p.recurring&&!b.plan.annual?r("Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie"),b.plan.last!==b.plan.regular?"Ostatnia rata: "+money(b.plan.last):b.plan.count+" rat"): "")+'</section>';
+          const serviceRows=a.recurringItems.map(x=>r(x[0],rateMoney(x[2],x[3]),x[4]>0?x[4]+" × "+rateMoney(x[5],x[3]):"")).join("");
+          const services=a.recurringItems.length?'<section class="ec-compact-card"><h4>Wybrane usługi cykliczne i dodatkowe</h4>'+serviceRows+
+            '<div class="ec-compact-fees">'+(a.monthly?compactSum("Łącznie miesięcznie",rateMoney(a.monthly,"miesiecznie")):"")+(a.annual?compactSum("Łącznie rocznie",rateMoney(a.annual,"rocznie")):"")+(a.otherInitial?compactSum("Jednorazowo przy uruchomieniu",money(a.otherInitial)):"")+'</div><p class="ec-compact-note">Usługi rozliczane od uruchomienia strony.</p></section>':"";
+          const link=directSummaryMode?'<div class="ec-direct-summary-switch"><span class="ec-direct-summary-prompt">Potrzebujesz skonfigurować pakiet?</span> <button type="button" id="ec-direct-summary-configure" class="ec-direct-summary-configure">Przejdź do konfiguratora ↗</button></div>':"";
+          holder.classList.add("ec-compact-summary");
+          holder.innerHTML='<header class="ec-compact-head"><span>TWÓJ WYBRANY PAKIET</span><h3>'+escapeTemplateText(p.name)+'</h3><p>'+escapeTemplateText(p.structure)+'</p></header>'+templateRow+
+            compactDetails("ec-summary-scope","Wybrana konfiguracja",configRows,opened("ec-summary-scope"))+link+project+services+compactPayments(a,b)+
+            '<p class="ec-compact-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p>';
         }
         let wizardStep = 0;
         let directSummaryMode = false;
@@ -1022,7 +1295,7 @@
           lang.className = "ec-section";
           lang.innerHTML =
             '<h3>Języki obce na stronie</h3>' +
-            '<p class="ec-muted">Włącz język i wybierz go z listy. Możesz dodać kilka wersji językowych. Cena: ' + money(languagePrice) + ' za każdy język jednorazowo. Tłumaczenie treści jest wyceniane osobno.</p>' +
+            '<p class="ec-muted">Włącz język i wybierz go z listy. Możesz dodać kilka wersji językowych. Cena: ' + rateMoney(languagePrice,periodOf(expansion.dodatkowyJezyk)) + ' za każdy język. Tłumaczenie treści jest wyceniane osobno.</p>' +
             '<div class="ec-language-list" id="ec-language-rows"></div>' +
             '<button class="ec-language-add ec-interactive" type="button" id="ec-add-language">+ Dodaj kolejny język</button>';
           wizardPanes[3].insertBefore(lang,sections[7]);
@@ -1088,7 +1361,7 @@
           q("#ec-footer-note").hidden=last;
           q("#ec-footer-note").textContent=last
             ? ""
-            : current.recurring?"Abonament: umowa na "+contractPeriod+".":"Strona i dodatki jednorazowo; usługi roczne płatne z góry.";
+            : current.recurring?"Abonament: umowa na "+contractPeriod+".":"Opłaty według okresów wskazanych przy cenach.";
           q("#ec-config .ec-fields").scrollTop=0;
           if(last)summary(baseChoice);
         }
@@ -1120,6 +1393,7 @@
           const target = packages.find((p) => p.id === id);
           if (!target) return;
           current = target;
+          q("#ec-privacy-ack").checked=false;
           opener = button || null;
           directSummaryMode=!!baseChoice;
           if (baseChoice) {
@@ -1129,16 +1403,18 @@
           scrollBeforeModal = document.body.classList.contains("eni-calc-scroll-locked");
           document.body.classList.add("eni-calc-scroll-locked");
           q("#ec-modal-stage").hidden = false;
+          syncModalPortal();
           fill();
           clearTemplateRequired();
           step(baseChoice ? (hasTemplateLibrary(current)?5:4) : 0, baseChoice);
           q("#ec-modal-stage").scrollTop = 0;
-          q("#ec-close").focus();
+          q("#ec-close").focus({preventScroll:true});
         }
         function close() {
           q("#ec-modal-stage").hidden = true;
+          syncModalPortal();
           document.body.classList.toggle("eni-calc-scroll-locked",scrollBeforeModal);
-          opener?.focus();
+          opener?.focus({preventScroll:true});
         }
         q("#ec-catalog").addEventListener("click", (e) => {
           const b = e.target.closest("[data-configure],[data-choose]");
@@ -1301,157 +1577,116 @@
           }).format(n) + " zł netto";
         function hostingDescription(p=current){
           const st=states[p.id];
-          const parts=annualServices.filter(x=>annualSelected(p,st,x.id)).map(x=>x.nazwa+": "+(annualIncluded(p,x.id)?"W cenie pakietu":money(x.cena)+" / rok"));
-          return parts.length?parts.join("; "):"Bez dodatkowych usług rocznych";
+          const parts=annualServices.filter(x=>annualSelected(p,st,x.id)).map(x=>x.nazwa+": "+(annualIncluded(p,x.id)?"W cenie pakietu":serviceRateLabel(x)));
+          return parts.length?parts.join("; "):"Bez dodatkowych usług";
         }
-        function annualCostLabel(p=current){
-          const selected=annualExtras(p,states[p.id]);
-          return selected.length===1?selected[0].nazwa+" / rok":"Usługi roczne / rok";
+        function annualCostLabel(){return "Usługi od uruchomienia";}
+        function subscriptionDeposit(plan){
+          const cfg=cennik.pakiety.find(x=>x.id==="mini")?.zaliczka||{};
+          const threshold=Number(cfg.progKwotowy??1000),percent=Number(cfg.procent??40);
+          const active=cfg.aktywna!==false&&plan.annual&&plan.contract>threshold&&percent>0;
+          const amount=active?roundMoney(plan.contract*percent/100):0;
+          let rest=amount;
+          const remaining=plan.payments.map(value=>{const taken=Math.min(value,rest);rest=roundMoney(rest-taken);return roundMoney(value-taken);});
+          return {amount,percent:active?percent:0,threshold,remaining};
         }
-        function paymentInfo() {
-          const p = current, a = calculate();
-          const principal = p.price + a.extra;
-          const deposit = Math.round(Math.round(principal*100)*depositPercent/100)/100;
-          return {
-            eligible: !p.recurring,
-            principal,
-            deposit,
-            remaining: (Math.round(principal*100)-Math.round(deposit*100))/100,
-            hostInitial: a.host,
-            initial: deposit + a.host,
-            total: a.total
-          };
+        function paymentInfo(a=calculate(),p=current,billing=states[p.id].billing) {
+          const plan=p.recurring?installmentPlan(a.extra,billing):null;
+          const principal=p.recurring?plan.contract:roundMoney(a.projectBase+a.extra);
+          const sub=plan?subscriptionDeposit(plan):null;
+          const percent=p.recurring?sub.percent:depositPercent;
+          const deposit=p.recurring?sub.amount:roundMoney(principal*percent/100);
+          const remaining=roundMoney(principal-deposit);
+          const launchProject=plan?(plan.annual?sub.remaining[0]:plan.regular):remaining;
+          return {eligible:!p.recurring||deposit>0,principal,percent,deposit,remaining,plan,sub,
+            hostInitial:a.hostInitial,initial:deposit,launch:roundMoney(launchProject+a.hostInitial),launchProject,total:principal};
         }
-        function paymentDescription() {
-          const b = paymentInfo();
-          if (!b.eligible) return "";
-          return "Zaliczka "+depositPercent+"% za projekt i dodatki: " + decimalMoney(b.deposit) +
-            (b.hostInitial ? " + roczne usługi płatne z góry: " + money(b.hostInitial) : "") + ".";
+        function paymentDescription(){
+          const b=paymentInfo();
+          return b.deposit?"Zaliczka "+b.percent+"% za pakiet i dodatki: "+money(b.deposit)+". Usługi płatne od uruchomienia.":"Brak zaliczki. Usługi płatne od uruchomienia.";
         }
-        function remainingPaymentDescription() {
-          const b = paymentInfo();
-          if(!b.eligible) return "";
-          return "Pozostałe "+remainingPercent+"% projektu: " + decimalMoney(b.remaining) +
-            ". Termin zapłaty zgodnie z umową.";
+        function remainingPaymentDescription(){
+          const b=paymentInfo();return "Przy uruchomieniu: "+money(b.launch)+".";
         }
-        function singlePaymentUpdate() {
+        function paymentRows(a,b){
+          const result=[];
+          if(b.deposit)result.push(["Rozpoczęcie projektu — zaliczka "+b.percent+"%",money(b.deposit),"total"]);
+          if(b.plan&&!b.plan.annual){
+            result.push(["Raty pakietu i dodatków",miniSchedule()]);
+            result.push(["Pierwsza rata pakietu i dodatków",money(b.launchProject)]);
+          }else result.push([b.deposit?"Pozostałe "+Number((100-b.percent).toFixed(2))+"% wartości pakietu i dodatków":"Płatność za pakiet i dodatki przy uruchomieniu",money(b.launchProject)]);
+          if(a.monthly)result.push(["Pierwszy miesiąc usług",money(a.monthly)]);
+          if(a.annual)result.push(["Pierwsza opłata roczna za usługi",money(a.annual)]);
+          if(a.otherInitial)result.push(["Usługi jednorazowe przy uruchomieniu",money(a.otherInitial)]);
+          result.push(["Łącznie przy uruchomieniu",money(b.launch),"total"]);
+          if(b.plan?.annual&&b.sub.remaining.length>1)b.sub.remaining.slice(1).forEach((v,i)=>result.push(["Płatność za pakiet — okres "+(i+2),money(v)]));
+          if(b.plan&&!b.plan.annual&&b.plan.count>1)result.push(["Kolejne raty pakietu i dodatków",b.plan.regular===b.plan.last?(b.plan.count-1)+" × "+money(b.plan.regular):"Według harmonogramu powyżej"]);
+          if(a.monthly)result.push(["Kolejne opłaty miesięczne za usługi",rateMoney(a.monthly,"miesiecznie")]);
+          if(a.annual)result.push(["Kolejne opłaty roczne za usługi",rateMoney(a.annual,"rocznie")]);
+          if(b.plan&&!b.plan.annual&&a.monthly)result.push(["Łączna opłata miesięczna podczas obowiązywania rat i usług",rateMoney(b.plan.regular+a.monthly,"miesiecznie")+(b.plan.last!==b.plan.regular?" (ostatnia: "+rateMoney(b.plan.last+a.monthly,"miesiecznie")+")":""),"total"]);
+          return result;
+        }
+        function singlePaymentUpdate(){
           baseUpdate();
-          const b = paymentInfo();
-          q("#ec-payment-aside").hidden = !b.eligible;
-          if(b.eligible) {
-            q("#ec-host-label").textContent=annualCostLabel();
-            q("#ec-host-cost").textContent = money(b.hostInitial);
-            q("#ec-total").textContent = money(b.initial);
-            q("#ec-total-label").textContent = "Zaliczka "+depositPercent+"% + usługi na start";
-            q("#ec-payment-aside").innerHTML =
-              '<span>Do zapłaty na start</span><strong>' + decimalMoney(b.initial) +
-              '</strong><p class="ec-muted">Pozostałe '+remainingPercent+'% projektu: ' + decimalMoney(b.remaining) + '</p>';
-            q("#ec-paynote").textContent = paymentDescription();
-          }
+          const a=calculate(),b=paymentInfo(a);
+          q("#ec-payment-aside").hidden=false;
+          const lines=[...(b.deposit?[["Zaliczka "+b.percent+"% przed rozpoczęciem",money(b.deposit)]]:[]),["Rozliczenie przy uruchomieniu",money(b.launch)],...(a.hostInitial?[["W tym pierwsze opłaty za usługi",money(a.hostInitial)]]:[]),...(b.plan&&!b.plan.annual?[["Raty pakietu i dodatków",miniSchedule()]]:[])];
+          q("#ec-payment-aside").innerHTML=lines.map(r=>'<p class="ec-muted">'+escapeTemplateText(r[0])+': <strong>'+escapeTemplateText(r[1])+'</strong></p>').join("");
+          q("#ec-host-label").textContent=annualCostLabel();
+          q("#ec-host-cost").textContent=recurringText(a);
+          q("#ec-total").textContent=money(b.deposit||b.launch);
+          q("#ec-total-label").textContent=b.deposit?"Zaliczka "+b.percent+"%":"Do zapłaty przy uruchomieniu";
+          q("#ec-paynote").textContent=paymentDescription();
           q("#ec-items").removeAttribute("aria-label");
         }
-        function singlePaymentSummary(baseChoice) {
+        function singlePaymentSummary(baseChoice){
           baseSummary(baseChoice);
-          const b = paymentInfo();
-          if (b.eligible) {
-            const block = document.createElement("section");
-            block.className = "ec-payment-summary";
-            const h = document.createElement("h3");
-            h.textContent = "Zaliczka "+depositPercent+"% wartości projektu";
-            const first = document.createElement("p");
-            first.textContent = depositPercent+"% za projekt i dodatki: " + decimalMoney(b.deposit);
-            const second = document.createElement("p");
-            second.textContent = "Usługi roczne płatne z góry: " + money(b.hostInitial);
-            const amount = document.createElement("p");
-            amount.classList.add("ec-amount-bold");
-            amount.textContent = "Do zapłaty na start: " + decimalMoney(b.initial);
-            const note = document.createElement("p");
-            note.className = "ec-muted";
-            note.textContent = remainingPaymentDescription();
-            block.append(h,first,second,amount,note);
-            q("#ec-summary").append(block);
-          }
-          q("#ec-send-result").hidden = true;
-          q("#ec-form-error").hidden = true;
-          all("#ec-lead-form [aria-invalid]").forEach(el => el.removeAttribute("aria-invalid"));
-          q("#ec-quote-payload").value = quoteText();
+          q("#ec-send-result").hidden=true;q("#ec-form-error").hidden=true;
+          all("#ec-lead-form [aria-invalid]").forEach(el=>el.removeAttribute("aria-invalid"));
+          q("#ec-quote-payload").value=quoteText();
         }
-        function quoteText() {
-          const p = current,
-            s = states[p.id],
-            a = calculate(),
-            b = paymentInfo();
-          const lines = [
-            "ZAPYTANIE O STRONĘ — ENIVERSE",
-            "Pakiet: " + p.name,
-            ...(hasTemplateLibrary(p) ? ["Szablon pakietu "+p.name+": "+templateSelectionName(s.templateId)] : []),
-            "Zakres: " +
-              p.structure +
-              (p.chips.length ? " — " + p.chips.join(", ") : ""),
-            ...(expansion.dodatkowaSekcja?[expansion.dodatkowaSekcja.nazwa+": "+s.sections]:[]),
-            ...(expansion.dodatkowaPodstrona?[expansion.dodatkowaPodstrona.nazwa+": "+s.pages]:[]),
-            ...(cennik.seo.length?["SEO: "+seoName(p,s.seo)]:[]),
-            ...seoServices.filter(([key])=>serviceAvailable(p,key)).map(([key,label,price]) =>
-              label + ": " + (s[key] ? (serviceIncluded(p,key)?"W cenie pakietu":"Dodane, " + money(price)) : "Nie")),
-            ...(cennik.kontakt.length?["Kontakt: "+contacts[s.contact][0]]:[]),
-            ...(cennik.szkolenia.length?["Szkolenie: "+trainingLabel(),"Dopłata za zmianę szkolenia: "+money(trainingCharge())]:[]),
-            (expansion.dodatkowaRundaPoprawek?.nazwa||"Sesje poprawek w pakiecie")+": " +
-              (p.revisions + s.revisions) +
-              " (" +
-              p.revisions +
-              " w cenie, " +
-              s.revisions +
-              " dodatkowych)",
-            ...(annualServices.length?["Usługi roczne: "+hostingDescription(p)]:[]),
-            ...(expansion.dodatkowyJezyk?[expansion.dodatkowyJezyk.nazwa+": "+((s.languages||[]).join(", ")||"Nie")]:[]),
-            ...extraServices.filter(([key])=>serviceAvailable(p,key)).map(([key,label,price,mayBeIncluded]) =>
-              label + ": " + (s[key] ? ((mayBeIncluded && p.includedAddons[key]) ? "W cenie pakietu" : "Dodane, " + money(price)) : "Nie")),
-            "Czy ma stronę/sklep: " + (q("#ec-existing-check").checked ? "Tak" : "Nie"),
-            "Link do istniejącej strony: " + (q("#ec-existing-check").checked ? q("#ec-existing-url").value.trim() : "Brak"),
-            "",
-            "POZOSTAŁY ZAKRES BAZOWY",
-            ...fixed(p).filter((x) => x[1]).map((x) => "W cenie: " + x[0]),
-            "",
-            "WYCENA",
-            "Cena bazowa: " +
-              money(a.year) +
-              (p.recurring ? " / "+contractPeriod : " za wykonanie"),
-            ...a.items.map((x) => x[0] + ": " + money(x[1])),
-            (p.recurring
-              ? "Dodatki — wartość za całą umowę: "
-              : "Suma dodatków: ") + money(a.extra),
-            "Dodatkowe usługi roczne (hosting/opieka): " + money(a.host),
-            (p.recurring?"Łącznie za "+contractPeriod:"Łącznie w pierwszym roku")+": "+money(a.total),
-            "",
-          ];
-          if (p.recurring)
-            lines.push(
-              "Łączna płatność za pakiet i dodatki: " + (directSummaryMode ? directMiniSchedule() : miniSchedule()),
-              "Umowa: "+contractPeriod,
-              "Cała umowa z dodatkami: " + money(a.contract),
-              "Dodatki są rozłożone na cały okres umowy; brak osobnej opłaty jednorazowej.",
-            );
-          else
-            lines.push(
-              "Płatność: " +
-                (b.eligible
-                  ? paymentDescription()
-                  : money(b.principal) + " jednorazowo"),
-            );
-          if (b.eligible)
-            lines.push(
-              "Zaliczka "+depositPercent+"% wartości projektu: " + decimalMoney(b.deposit),
-              "Hosting i opieka za rok z góry: " + money(b.hostInitial),
-              "Do zapłaty na start: " + decimalMoney(b.initial),
-              remainingPaymentDescription(),
-            );
-          if (p.hosting === "year")
-            lines.push("Hosting po pierwszym roku: cena do ustalenia.");
-          lines.push(
-            ...(expansion.dodatkowaRundaPoprawek ? ["Dodatkowa sesja poprawek: " + money(revisionPrice) + " / sesję."] : []),
-            "Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.",
-          );
-          return lines.join(String.fromCharCode(10));
+        function quoteModel(){
+          const p=current,s=states[p.id],a=calculate(),b=paymentInfo(a);
+          const config=[["Pakiet",p.name],["Zakres bazowy",p.structure],
+            ...(p.recurring?[["Okres umowy",contractPeriod],["Sposób rozliczenia",b.plan.annual?"Płatność roczna":"Raty miesięczne"]]:[]),
+            ...(hasTemplateLibrary(p)?[["Szablon",s.templateId==="later"?"Szablon wybiorę później":templateSamples.find(t=>t.id===s.templateId)?.name||"Nie wybrano"]]:[]),
+            ...(s.sections?[["Dodatkowe sekcje",String(s.sections)]]:[]),
+            ...(s.pages?[["Dodatkowe podstrony",String(s.pages)]]:[]),
+            ...(cennik.seo.length?[["SEO",seoName(p,s.seo)]]:[]),
+            ...(cennik.kontakt.length?[["Kontakt",contacts[s.contact][0]]]:[]),
+            ...(cennik.szkolenia.length?[["Szkolenie",trainingLabel()]]:[]),
+            ["Rundy poprawek",String(p.revisions+s.revisions)+" ("+p.revisions+" w cenie, "+s.revisions+" dodatkowych)"],
+            ...(s.languages?.length?[["Dodatkowe języki",s.languages.length+" — "+s.languages.join(", ")]]:[])];
+          const included=[...fixed(p).filter(x=>x[1]).map(x=>x[0]),...p.chips,
+            ...[...extraServices,...seoServices].filter(([key])=>serviceIncluded(p,key)).map(([,label])=>label),
+            ...annualServices.filter(x=>annualIncluded(p,x.id)).map(x=>x.nazwa+" — "+(p.recurring?"w okresie umowy":"w cenie pakietu"))].filter(Boolean);
+          const line=x=>[x[0],rateMoney(x[2],x[3]),x[4]>0?x[4]+" × "+rateMoney(x[5],x[3]):""];
+          const base=p.recurring?a.year:a.projectBase;
+          const project=[["Pakiet "+p.name,money(base),p.recurring&&!b.plan.annual?months+" × "+money(aboPricing.monthly):""],...a.items.map(line)];
+          if(p.recurring&&b.plan.annual)project[0][2]="Cena promocyjna; regularna "+money(contractBase("annual",true));
+          if(p.recurring&&roundMoney(base+a.extra)!==b.principal)project.push(["Korekta zaokrąglenia rat",money(roundMoney(b.principal-base-a.extra))]);
+          project.push(["Suma dodatków",money(a.extra)],["Łączna wartość "+(p.recurring?"pakietu i dodatków":"projektu"),money(b.principal),"","total"]);
+          const cyc=a.recurringItems.map(line);
+          if(a.monthly)cyc.push(["Łączna opłata miesięczna",rateMoney(a.monthly,"miesiecznie"),"","total"]);
+          if(a.annual)cyc.push(["Łączna opłata roczna",rateMoney(a.annual,"rocznie"),"","total"]);
+          if(a.otherInitial)cyc.push(["Usługi jednorazowe przy uruchomieniu",money(a.otherInitial),"","total"]);
+          const hero=p.recurring?(b.plan.annual?money(b.principal)+" za "+contractPeriod:rateMoney(b.plan.regular+a.monthly,"miesiecznie")):money(b.principal);
+          const heroNote=p.recurring&&!b.plan.annual?"Strona internetowa wraz z wybranymi dodatkami"+(a.monthly?" oraz usługami cyklicznymi. Kwota od uruchomienia, podczas obowiązywania rat.":"."):"Strona internetowa wraz z wybranymi dodatkami.";
+          return {v:1,package:p.name,subscription:p.recurring,billing:p.recurring?(b.plan.annual?"annual":"monthly"):"project",hero,heroNote,config,project,cyc,
+            payments:paymentRows(a,b).map(r=>[r[0],r[1],"",r[2]||""]),included:[...new Set(included)],
+            highlights:[["Pakiet",p.name],...(p.recurring?[["Okres umowy",contractPeriod]]:[]),["Wartość pakietu i dodatków",money(b.principal)],...(p.recurring&&!b.plan.annual?[["Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie")]]:[]),...(a.monthly?[["Usługi miesięczne",rateMoney(a.monthly,"miesiecznie")]]:[]),...(a.annual?[["Usługi roczne",rateMoney(a.annual,"rocznie")]]:[]),...(b.deposit?[["Zaliczka",money(b.deposit)]]:[])],
+            depositNote:p.recurring&&b.deposit?"Wartość pakietu i dodatków przekracza "+money(b.sub.threshold)+". Wymagana zaliczka "+b.percent+"%.":""};
+        }
+        function quoteText(){
+          const m=quoteModel(),rows=arr=>arr.map(r=>r[0]+": "+r[1]+(r[2]?" ("+r[2]+")":""));
+          return ["ZAPYTANIE O STRONĘ — ENIVERSE",...rows(m.config),"","WYCENA",...rows(m.project),
+            ...(m.cyc.length?["","USŁUGI OD URUCHOMIENIA",...rows(m.cyc)]:[]),"","HARMONOGRAM PŁATNOŚCI",...rows(m.payments),m.depositNote,
+            "","W CENIE PAKIETU",...m.included.map(x=>"• "+x),"Wszystkie ceny netto. Należy doliczyć 23% VAT."].filter(x=>x!==undefined).join("\n");
+        }
+        function quoteLayoutPayload(){
+          const bytes=new TextEncoder().encode(JSON.stringify(quoteModel()));
+          let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+          return btoa(binary);
         }
         // Use CF7's native form submission so its validation, spam controls and mail settings remain active.
         function sendToCF7(values) {
@@ -1464,10 +1699,14 @@
             if(!wrapper){reject(new Error("Nie znaleziono formularza Contact Form 7."));return;}
             for(const [id,value] of Object.entries(values)){
               const input=form.elements.namedItem(id);
+              if(id==="quote_layout"&&!input)continue; // starszy formularz: zachowaj wysyłkę tekstową
               if(!input||typeof input.value==="undefined"){
                 reject(new Error("Formularz wysyłkowy nie jest poprawnie skonfigurowany."));return;
               }
-              input.value=value;
+              if(id==="privacy_ack"){
+                if(input.type!=="checkbox"||value!==true){reject(new Error("Brak wymaganej akceptacji polityki prywatności."));return;}
+                input.checked=true;
+              }else input.value=value;
               input.dispatchEvent(new Event("input",{bubbles:true}));
               input.dispatchEvent(new Event("change",{bubbles:true}));
             }
@@ -1488,7 +1727,7 @@
             function onResult(event){
               if(event.target!==wrapper && !wrapper.contains(event.target))return;
               if(event.type==="wpcf7mailsent"){finish();return;}
-              if(errors[event.type]){finish(new Error(errors[event.type]));return;}
+              if(errors[event.type]){const fields=event.detail?.apiResponse?.invalid_fields;const detail=event.type==="wpcf7invalid"&&Array.isArray(fields)?fields.map(x=>String(x.field||"")+": "+String(x.message||"")).join("; "):"";finish(new Error(errors[event.type]+(detail?" "+detail:"")));return;}
               if(event.type==="wpcf7submit"){
                 if(event.detail?.status==="mail_sent")finish();
                 else finish(new Error("Contact Form 7 nie potwierdził wysłania wiadomości."));
@@ -1500,7 +1739,7 @@
           });
         }
         if (production) {
-          q("#ec-form-demo").textContent="Dane wykorzystamy do kontaktu w sprawie wybranego pakietu.";
+          q("#ec-form-demo").textContent="Dane wykorzystamy do obsługi Twojego zapytania i kontaktu w sprawie wyceny.";
           q("#ec-send-result details").hidden=true;
         }
         q("#ec-lead-form").addEventListener("submit", async (event) => {
@@ -1529,7 +1768,15 @@
             email = q("#ec-client-email"),
             phone = q("#ec-client-phone"),
             existing = q("#ec-existing-check"),
-            site = q("#ec-existing-url");
+            site = q("#ec-existing-url"),
+            privacy = q("#ec-privacy-ack");
+          if(!privacy.checked){
+            privacy.setAttribute("aria-invalid","true");
+            q("#ec-form-error").textContent="Potwierdź zapoznanie się z polityką prywatności.";
+            q("#ec-form-error").hidden=false;q("#ec-send-result").hidden=true;
+            privacy.focus();return;
+          }
+          privacy.removeAttribute("aria-invalid");
           name.value = name.value.trim();
           email.value = email.value.trim();
           phone.value = phone.value.trim();
@@ -1602,8 +1849,9 @@
               client_name:name.value, client_email:email.value,
               client_phone:phone.value, has_site:existing.checked?"Tak":"Nie",
               existing_site_url:existing.checked?site.value:"",
-              quote_summary:quote, package_name:current.name
+              quote_summary:quote, package_name:current.name, quote_layout:quoteLayoutPayload(), privacy_ack:privacy.checked
             });
+            privacy.checked=false;
             q("#ec-send-status").textContent="Dziękujemy. Zapytanie zostało przyjęte.";
             q("#ec-send-result").hidden=false;
           } catch(error) {
@@ -1665,8 +1913,8 @@
         function directMiniSchedule(billing=states[current.id].billing){
           const b=miniPlan(billing);
           if(b.annual){
-            if(b.count===1)return "Jednorazowa płatność "+money(b.regular)+(months===12?" / rok":" / "+contractPeriod);
-            return b.payments.map((amount,i)=>(i+1)+". okres ("+monthLabel(annualPeriods[i])+"): "+money(amount)).join("; ");
+            if(b.count===1){const d=subscriptionDeposit(b);return d.amount?"Zaliczka "+money(d.amount)+" + "+money(d.remaining[0])+" przy uruchomieniu":"Jednorazowa płatność "+money(b.regular)+(months===12?" / rok":" / "+contractPeriod);}
+            const d=subscriptionDeposit(b);return (d.amount?"Zaliczka "+money(d.amount)+"; ":"")+d.remaining.map((amount,i)=>(i+1)+". okres ("+monthLabel(annualPeriods[i])+"): "+money(amount)).join("; ");
           }
           if(b.count===1)return "1 rata "+money(b.regular)+" / mc";
           if(b.regular===b.last)return b.count+" rat po "+money(b.regular)+" / mc";
@@ -1674,7 +1922,7 @@
         }
         function miniSchedule(billing=states[current.id].billing){
           const b=miniPlan(billing);
-          if(b.annual&&b.count===1)return (months===12?"1 płatność roczna":"1 płatność za "+contractPeriod)+" w wysokości "+decimalMoney(b.regular);
+          if(b.annual&&b.count===1)return directMiniSchedule(billing);
           if(!b.annual&&b.regular===b.last)return b.count+" raty miesięczne po "+money(b.regular);
           return directMiniSchedule(billing);
         }
@@ -1697,9 +1945,7 @@
             : "Wybrane dodatki";
           all("[data-extra-cost]").forEach((e) => {
             e.textContent =
-              "+" + money(e.dataset.extraCost === "section" ? sectionPrice : pagePrice) + e.dataset.extraUnit +
-              " · " +
-              (mini ? "wliczone w raty" : "jednorazowo");
+              "+" + rateMoney(e.dataset.extraCost === "section" ? sectionPrice : pagePrice,periodOf(expansion[e.dataset.extraCost==="section"?"dodatkowaSekcja":"dodatkowaPodstrona"])) + e.dataset.extraUnit + (mini&&!periodOf(expansion[e.dataset.extraCost==="section"?"dodatkowaSekcja":"dodatkowaPodstrona"])?" · rozliczenie z pakietem":"");
           });
           if (!mini) return;
           const a = calculate(),
@@ -1715,10 +1961,7 @@
           q("#ec-extra").textContent = b.annual ? decimalMoney(b.extraPart) : money(b.extraPart);
           q("#ec-project-subtotal-label").textContent = b.annual ? "Pakiet + dodatki / "+(months<12?contractPeriod:"rok") : "Pakiet + dodatki / mies.";
           q("#ec-project-subtotal").textContent = b.annual ? decimalMoney(b.regular) : money(b.regular);
-          q("#ec-contract").textContent =
-            "Dodatki o wartości " +
-            money(a.extra) +
-            " są rozłożone na cały okres umowy, bez osobnej płatności na start.";
+          q("#ec-contract").textContent = b.annual?"Pakiet i dodatki: "+miniSchedule()+". Usługi od uruchomienia.":"Dodatki o wartości "+money(a.extra)+" rozłożone na "+contractPeriod+". Bez zaliczki. Usługi od uruchomienia.";
           const monthly = miniPlan("monthly"),
             annual = miniPlan("annual");
           const ratePrice = amount => Number.isInteger(amount) ? money(amount) : decimalMoney(amount);
@@ -1727,18 +1970,18 @@
           q("#ec-mini-monthly-variant").classList.toggle("is-selected", !b.annual);
           q("#ec-mini-annual-variant").classList.toggle("is-selected", b.annual);
           q("#ec-monthly-rate").textContent =
-            money(monthly.regular) + " / mies.";
+            rateMoney(monthly.regular,aboUnit("monthly"));
           q("#ec-monthly-detail").textContent =
             miniSchedule("monthly") + " za pakiet i dodatki.";
           q("#ec-annual-rate").textContent =
-            decimalMoney(annual.regular) + annualUnit;
+            decimalMoney(annual.regular) + (aboUnit("annual")?annualUnit:"");
           q("#ec-annual-rate").classList.toggle("ec-promo-price", a.extra === 0);
           q("#ec-annual-detail").textContent =
             miniSchedule("annual") + " za pakiet i dodatki.";
-          if (!a.items.length) q("#ec-items").textContent = "Brak dodatków.";
+          if (!a.items.length&&!a.recurringItems.length) q("#ec-items").textContent = "Brak dodatków.";
           q("#ec-items").setAttribute(
             "aria-label",
-            "Łączna wartość dodatków rozłożonych na cały okres umowy",
+            "Wybrane dodatki i usługi",
           );
         }
         function syncMiniTemplateSubmit() {
