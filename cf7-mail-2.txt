@@ -1,0 +1,12 @@
+Włącz Mail (2).
+Do: [client_email]
+Od: zachowaj zweryfikowany adres nadawcy w domenie Eniverse.
+Temat: Eniverse — Twoja wycena strony | [package_name]
+Dodatkowe nagłówki: ustaw Reply-To na istniejący adres agencji.
+Zaznacz: Użyj treści w formacie HTML.
+Treść wiadomości (wklej tylko blok poniżej, bez instrukcji):
+
+ENIVERSE_QUOTE_CLIENT_V1
+<p>Dzień dobry, dziękujemy za skorzystanie z kalkulatora Eniverse.</p>
+<pre style="white-space:pre-wrap">[quote_summary]</pre>
+<p>Skontaktujemy się z Tobą, aby omówić szczegóły. Pozdrawiamy, Zespół Eniverse.</p>
