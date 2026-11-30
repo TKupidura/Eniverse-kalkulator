@@ -10,6 +10,7 @@ function eniverse_quote_pdf_model($encoded) {
     if (!is_array($m) || ($m['v']??null)!==1 || !in_array($m['billing']??'',array('project','annual','monthly'),true)) return null;
     foreach (array('package','hero','heroNote','depositNote') as $k)
         if (!isset($m[$k]) || !is_string($m[$k]) || strlen($m[$k])>2000) return null;
+    if (strlen($m['package'])>100 || strlen($m['hero'])>250 || strlen($m['heroNote'])>500) return null;
     foreach (array('config','project','cyc','payments','highlights') as $k) {
         if (!isset($m[$k]) || !is_array($m[$k]) || count($m[$k])>150) return null;
         foreach ($m[$k] as $r) {
@@ -42,17 +43,23 @@ class Eniverse_Quote_PDF {
         }
         return strtoupper(bin2hex($out));
     }
-    private function width($s,$size) {
-        $sum=0; foreach (preg_split('//u',$s,-1,PREG_SPLIT_NO_EMPTY)?:array() as $ch) {
-            $sum+=strpos(' ilI.,:;!|',$ch)!==false?.30:(strpos('MW@%',$ch)!==false?.91:.64);
-        } return $sum*$size;
+    private function width($s,$size,$bold=false) {
+        static $regular=null,$heavy=null;
+        if ($regular===null) {
+            $regular=explode(',','278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584');
+            $heavy=explode(',','278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584');
+        }
+        $map=array('Ą'=>'A','ą'=>'a','Ć'=>'C','ć'=>'c','Ę'=>'E','ę'=>'e','Ł'=>'L','ł'=>'l','Ń'=>'N','ń'=>'n','Ó'=>'O','ó'=>'o','Ś'=>'S','ś'=>'s','Ź'=>'Z','ź'=>'z','Ż'=>'Z','ż'=>'z','×'=>'+','—'=>'MM','–'=>'M','•'=>'o','„'=>'"','”'=>'"','“'=>'"','’'=>"'",'…'=>'...');
+        $s=strtr($s,$map);$sum=0;$widths=$bold?$heavy:$regular;
+        foreach (preg_split('//u',trim($s),-1,PREG_SPLIT_NO_EMPTY)?:array() as $ch) $sum+=strlen($ch)===1?($widths[ord($ch)-32]??650):650;
+        return $sum*$size/1000;
     }
     private function wrap($s,$size,$max) {
         $lines=array();$line='';
         foreach (explode(' ',$this->clean($s)) as $word) {
-            if ($line!=='' && $this->width($line.' '.$word,$size)>$max) { $lines[]=$line;$line=''; }
+            if ($line!=='' && $this->width($line.' '.$word,$size,true)>$max) { $lines[]=$line;$line=''; }
             foreach (preg_split('//u',$word,-1,PREG_SPLIT_NO_EMPTY)?:array() as $ch) {
-                if ($line!=='' && $this->width($line.$ch,$size)>$max) {$lines[]=$line;$line='';}
+                if ($line!=='' && $this->width($line.$ch,$size,true)>$max) {$lines[]=$line;$line='';}
                 $line.=$ch;
             }
             $line.=' ';
@@ -67,8 +74,8 @@ class Eniverse_Quote_PDF {
     private function page() {
         if ($this->s!=='') $this->pages[]=$this->s;
         $this->s='';$this->y=85;
-        $this->txt(40,39,'eniverse.',22,true);
-        $this->txt(407,36,'WYCENA PROJEKTU',10,true);
+        $this->txt(40,39,'eniverse',22,true);$this->txt(40+$this->width('eniverse',22,true),39,'.',22,true,'0.867 0.024 0.161');
+        $this->txt(555-$this->width('WYCENA PROJEKTU',10,true),36,'WYCENA PROJEKTU',10,true);
         $this->rect(40,52,515,2.4,'0.867 0.024 0.161');
     }
     private function room($h) {if ($this->y+$h>790) $this->page();}
@@ -89,20 +96,57 @@ class Eniverse_Quote_PDF {
         foreach ($note as $l) {$this->txt(54,$this->y,$l,10);$this->y+=15;}
         $this->y+=14;
     }
+    public function configGrid($rows) {
+        foreach (array_chunk($rows,2) as $pair) {
+            $cells=array();$h=0;
+            foreach ($pair as $r) {
+                $label=$this->wrap($r[0],9,105);$value=$this->wrap($r[1],9,135);
+                $cells[]=array($label,$value);$h=max($h,max(count($label),count($value))*13+9);
+            }
+            $this->room($h);
+            foreach ($cells as $i=>$c) {
+                $x=40+$i*261;$yy=$this->y+11;
+                foreach ($c[0] as $l) {$this->txt($x,$yy,$l,9,false,'0.30 0.35 0.39');$yy+=13;}
+                $yy=$this->y+11;
+                foreach ($c[1] as $l) {$this->txt($x+250-$this->width($l,9,true),$yy,$l,9,true);$yy+=13;}
+                $this->rect($x,$this->y+$h,250,0.5,'0.88 0.90 0.92');
+            }
+            $this->y+=$h;
+        }
+        $this->y+=5;
+    }
+    public function columns($items) {
+        foreach (array_chunk($items,2) as $pair) {
+            $cells=array();$h=0;
+            foreach ($pair as $item) {$lines=$this->wrap($item,9,230);$cells[]=$lines;$h=max($h,count($lines)*12+5);}
+            $this->room($h);
+            foreach ($cells as $i=>$lines) {
+                $x=40+$i*261;$yy=$this->y+10;
+                $this->txt($x,$yy,'•',9,true,'0.867 0.024 0.161');
+                foreach ($lines as $l) {$this->txt($x+11,$yy,$l,9);$yy+=12;}
+            }
+            $this->y+=$h;
+        }
+        $this->y+=6;
+    }
+    public function stage($label) {
+        $this->room(48);$this->y+=6;$this->rect(40,$this->y,515,20,'0.95 0.96 0.97');
+        $this->txt(48,$this->y+13,$label,9,true,'0.30 0.35 0.39');$this->y+=20;
+    }
     public function rows($rows) {
         foreach ($rows as $r) {
             $total=($r[3]??'')==='total';$size=$total?12:10;
             $left=$this->wrap($r[0],$size,292);$right=$this->wrap($r[1],$size,188);$note=empty($r[2])?array():$this->wrap($r[2],9,188);
-            $h=max(count($left)*($size+4),count($right)*($size+4)+count($note)*13)+12;
+            $h=max(count($left)*($size+3),count($right)*($size+3)+count($note)*12)+7;
             // A malicious unusually long row is split into bounded pages by rendering lines separately.
             if ($h>500) { $this->paragraph($r[0].': '.$r[1].(empty($r[2])?'':' ('.$r[2].')'));continue; }
             $this->room($h);
             if ($total) $this->rect(40,$this->y,515,$h,'0.94 0.95 0.96');
-            $yy=$this->y+$size+6;
-            foreach ($left as $l) {$this->txt(48,$yy,$l,$size,$total);$yy+=$size+4;}
-            $yy=$this->y+$size+6;
-            foreach ($right as $l) {$this->txt(548-$this->width($l,$size),$yy,$l,$size,true,$total?'0.867 0.024 0.161':'0.06 0.07 0.08');$yy+=$size+4;}
-            foreach ($note as $l) {$this->txt(548-$this->width($l,9),$yy,$l,9,false,'0.30 0.35 0.39');$yy+=13;}
+            $yy=$this->y+$size+3;
+            foreach ($left as $l) {$this->txt(48,$yy,$l,$size,$total);$yy+=$size+3;}
+            $yy=$this->y+$size+3;
+            foreach ($right as $l) {$this->txt(548-$this->width($l,$size,true),$yy,$l,$size,true,$total?'0.867 0.024 0.161':'0.06 0.07 0.08');$yy+=$size+3;}
+            foreach ($note as $l) {$this->txt(548-$this->width($l,9),$yy,$l,9,false,'0.30 0.35 0.39');$yy+=12;}
             $this->y+=$h;
             if (!$total) $this->rect(40,$this->y,515,0.5,'0.88 0.90 0.92');
         }
@@ -139,13 +183,19 @@ class Eniverse_Quote_PDF {
 }
 function eniverse_quote_pdf_generate($m) {
     $p=new Eniverse_Quote_PDF();$p->hero($m);
-    $p->title('01. Wybrana konfiguracja');$p->rows($m['config']);
+    $p->title('01. Wybrana konfiguracja');$p->configGrid($m['config']);
     $p->title('02. Szczegółowa wycena');$p->rows($m['project']);
     if ($m['cyc']) {$p->title('03. Wybrane usługi');$p->rows($m['cyc']);$p->paragraph('Usługi rozliczane od uruchomienia strony.');}
     $p->title('Harmonogram płatności');
     if ($m['depositNote']!=='') $p->paragraph($m['depositNote']);
-    $p->rows($m['payments']);
-    $p->title('Zakres w cenie pakietu');foreach ($m['included'] as $item) $p->paragraph('• '.$item,10,'0.06 0.07 0.08');
+    $stages=array('ROZPOCZĘCIE PROJEKTU'=>array(),'URUCHOMIENIE STRONY'=>array(),'KOLEJNE PŁATNOŚCI'=>array());
+    foreach ($m['payments'] as $r) {
+        $label=$r[0];
+        $key=strpos($label,'Rozpoczęcie projektu')===0?'ROZPOCZĘCIE PROJEKTU':((strpos($label,'Kolejne ')===0||strpos($label,'Płatność za pakiet — okres ')===0||strpos($label,'Łączna opłata miesięczna podczas')===0)?'KOLEJNE PŁATNOŚCI':'URUCHOMIENIE STRONY');
+        $stages[$key][]=$r;
+    }
+    foreach ($stages as $title=>$rows) if ($rows) {$p->stage($title);$p->rows($rows);}
+    $p->title('Zakres w cenie pakietu');$p->columns($m['included']);
     $p->paragraph('Wszystkie ceny są kwotami netto. Należy doliczyć 23% VAT.');
     $p->paragraph('Dokument stanowi wstępną wycenę i nie jest zobowiązaniem do zakupu.');
     return $p->finish();
