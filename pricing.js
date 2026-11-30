@@ -16,17 +16,13 @@
  * okresOplaty: ""           — zł netto, bez oznaczenia okresu.
  * Abonament ma trzy osobne stawki: okres każdej określa
  * odpowiadające jej pole okresOplaty w obiekcie platnosc.
- * Od wydania 20261127-19 kalkulator odczytuje te pola.
- * Pakiety poza Abonamentem: opłaty cykliczne liczone za 12 miesięcy,
- * na start naliczana pierwsza opłata miesięczna lub roczna.
- * Zaliczka dotyczy jednorazowego projektu i dodatków.
- * Abonament: opłaty liczone za okres umowy i rozkładane na raty.
- * Stawki Abonamentu są przeliczane do miesięcznego/rocznego
- * trybu płatności; pusty okres ukrywa dopisek, nie znosi umowy.
- * Dla wariantów różnicę kosztów liczy się w okresie wyceny.
- * W sekcji uslugiRoczne puste pole oznacza opłatę na start.
- * Brak pola w starszych pozycjach uslugiRoczne oznacza rok.
- * Nazwy i wygląd boxów pakietów edytuj w HTML.
+ * OkresOplaty steruje etykietą i rozdzieleniem opłat.
+ * Usługi cykliczne nie wchodzą do zaliczki ani rat pakietu.
+ * Pierwsza opłata za usługi jest należna przy uruchomieniu strony.
+ * Abonament: zaliczka wyłącznie roczna, powyżej progKwotowy;
+ * aktywna i procent w pakiety[mini].zaliczka. Raty bez zaliczki.
+ * Pusty okres oznacza opłatę jednorazową; hosting/opieka bez okresu
+ * są rozliczane przy uruchomieniu. Nazwy i wygląd boxów edytuj w HTML.
  *
  * IDENTYFIKATORY PAKIETÓW
  * ------------------------------------------------------------
@@ -134,6 +130,7 @@ window.ENIVERSE_CENNIK = {
   pakiety: [
     {
       id: "mini",
+      zaliczka: { aktywna: true, tylkoPlatnoscRoczna: true, progKwotowy: 1000, procent: 40 },
       platnosc: {
         miesiecznie: 69,
         roczniePromocja: 590,
