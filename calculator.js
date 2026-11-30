@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-23";
+        root.dataset.calculatorBuild = "20261130-24";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -1228,7 +1228,7 @@
           holder.classList.add("ec-compact-summary");
           holder.innerHTML='<header class="ec-compact-head"><span>TWÓJ WYBRANY PAKIET</span><h3>'+escapeTemplateText(p.name)+'</h3><p>'+escapeTemplateText(p.structure)+'</p></header>'+templateRow+
             compactDetails("ec-summary-scope","Wybrana konfiguracja",configRows,opened("ec-summary-scope"))+link+project+services+compactPayments(a,b)+
-            '<p class="ec-compact-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p><button type="button" class="ec-compact-pdf" id="ec-download-pdf">Pobierz wycenę PDF ↓</button><p class="ec-compact-note" id="ec-pdf-status" role="status" aria-live="polite">Zapisz pełną wycenę bez wysyłania formularza.</p>';
+            '<p class="ec-compact-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p><button type="button" class="ec-compact-pdf" id="ec-download-pdf"><svg class="ec-pdf-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg><span>Pobierz wycenę PDF</span></button><p class="ec-compact-note" id="ec-pdf-status" role="status" aria-live="polite">Zapisz pełną wycenę bez wysyłania formularza.</p>';
         }
         let wizardStep = 0;
         let directSummaryMode = false;
@@ -1689,8 +1689,8 @@
         }
         async function downloadQuotePDF(button){
           if(button.disabled)return;
-          const original=button.textContent,status=q("#ec-pdf-status");
-          button.disabled=true;button.textContent="Generowanie PDF…";
+          const label=button.querySelector("span"),original=label.textContent,status=q("#ec-pdf-status");
+          button.disabled=true;label.textContent="Generowanie PDF…";
           try{
             const endpoint=new URL("quote-pdf",root.dataset.templatesApi);
             const res=await fetch(endpoint.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({quote_layout:quoteLayoutPayload()}),credentials:"omit",cache:"no-store"});
@@ -1703,7 +1703,7 @@
             document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
             if(status)status.textContent="Wycena została przygotowana do pobrania.";
           }catch(e){if(status)status.textContent="Nie udało się wygenerować PDF. Spróbuj ponownie.";}
-          finally{button.disabled=false;button.textContent=original;}
+          finally{button.disabled=false;label.textContent=original;}
         }
         let quoteDate="";
         function quoteLayoutPayload(){
@@ -1770,7 +1770,8 @@
         function setCopyRecipient(active){
           const toggle=q("#ec-copy-toggle"),wrap=q("#ec-copy-wrap"),field=q("#ec-copy-email");
           toggle.setAttribute("aria-expanded",String(active));wrap.hidden=!active;
-          toggle.textContent=active?"− Usuń dodatkowego odbiorcę":"+ Dodaj dodatkowego odbiorcę";
+          toggle.querySelector(".ec-copy-icon").textContent=active?"−":"+";
+          toggle.querySelector(".ec-copy-label").textContent=active?"Usuń dodatkowego odbiorcę":"Dodaj dodatkowego odbiorcę";
           field.disabled=!active;
           if(!active){field.value="";field.setCustomValidity("");field.removeAttribute("aria-invalid");}
         }
