@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-24";
+        root.dataset.calculatorBuild = "20261130-25";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -228,7 +228,7 @@
         root.dataset.careRate=careConfig?serviceRateLabel(careConfig):"";
         const annualHosting=annualServices.find(x=>x.id==="hosting");
         const annualCare=annualServices.find(x=>x.id==="care");
-        const annualIncluded=(p,id)=>!!annualServices.find(x=>x.id===id)?.wPakietach?.includes(p.id)||(annualServices.some(x=>x.id===id)&&(id==="hosting"?p.hosting!=="optional":id==="care"&&p.hosting==="year"));
+        const annualIncluded=(p,id)=>{const service=annualServices.find(x=>x.id===id);return !!service&&(Array.isArray(service.wPakietach)?service.wPakietach.includes(p.id):id==="hosting"&&p.hosting!=="optional");};
         const annualAvailable=(p,id)=>annualIncluded(p,id)||!annualServices.find(x=>x.id===id)?.dostepneWPakietach||annualServices.find(x=>x.id===id).dostepneWPakietach.includes(p.id);
         const annualSelected=(p,st,id)=>annualAvailable(p,id)&&(annualIncluded(p,id)||!!st.annual[id]);
         const annualExtras=(p,st)=>annualServices.filter(x=>annualSelected(p,st,x.id)&&!annualIncluded(p,x.id));
@@ -891,7 +891,7 @@
           revisions: 0,
           billing: "monthly",
           hosting: false,
-          care: annualServices.some(x=>x.id==="care") && p.hosting === "year",
+          care: annualIncluded(p,"care"),
           languages: [],
           templateId: "",
           annual:{},
@@ -1136,7 +1136,7 @@
             : a.host
               ? "Projekt i usługi według wskazanych okresów opłat."
               : p.hosting === "year"
-                ? "Hosting i opieka w cenie na pierwszy rok."
+                ? hostingText(p)+"."
                 : "Hosting i opieka techniczna nie są doliczone.";
           q("#ec-contract").textContent = p.recurring
             ? "Koszt umowy na "+contractPeriod+" z dodatkami: " +
@@ -1663,7 +1663,7 @@
             ...(s.languages?.length?[["Dodatkowe języki",s.languages.length+" — "+s.languages.join(", ")]]:[])];
           const included=[...fixed(p).filter(x=>x[1]).map(x=>x[0]),...p.chips,
             ...[...extraServices,...seoServices].filter(([key])=>serviceIncluded(p,key)).map(([,label])=>label),
-            ...annualServices.filter(x=>annualIncluded(p,x.id)).map(x=>x.nazwa+" — "+(p.recurring?"w okresie umowy":"w cenie pakietu"))].filter(Boolean);
+            ...annualServices.filter(x=>annualIncluded(p,x.id)).map(x=>x.nazwa+" — "+(p.recurring?"w okresie umowy":p.hosting==="year"?"w cenie na pierwszy rok":"w cenie pakietu"))].filter(Boolean);
           const line=x=>[x[0],rateMoney(x[2],x[3]),x[4]>0?x[4]+" × "+rateMoney(x[5],x[3]):""];
           const base=p.recurring?a.year:a.projectBase;
           const project=[["Pakiet "+p.name,money(base),p.recurring&&!b.plan.annual?months+" × "+money(aboPricing.monthly):""],...a.items.map(line)];
