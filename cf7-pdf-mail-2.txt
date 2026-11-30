@@ -1,8 +1,11 @@
-PDF Lead – zmiany w kopii istniejącego Mail (2).
+PDF Lead — Mail (2), wtyczka 1.3.2.
 Zachowaj aktywny Mail (2), Do: [client_email], Od, temat, Reply-To, HTML i dotychczasowe ustawienia wysyłki.
-Zastąp treść wiadomości poniższym blokiem (wtyczka renderuje pełny styl Eniverse oraz datę ważności):
+Nie dodawaj ręcznie załącznika. Wtyczka zastępuje treść krótkim ostylowanym podziękowaniem z datą ważności i dołącza PDF. Dotychczasowy blok z markerem ENIVERSE_PDF_CLIENT_V1 również działa; nie ma obowiązku go zmieniać.
 
 ENIVERSE_PDF_CLIENT_V1
-<p>Dzień dobry, dziękujemy za zainteresowanie naszą ofertą. W załączniku przesyłamy wycenę przygotowaną za pomocą kalkulatora Eniverse.</p>
-<pre style="white-space:pre-wrap">[quote_summary]</pre>
-<p>Pozdrawiamy, Zespół Eniverse.</p>
+<p>Dzień dobry,</p>
+<p>Dziękujemy za zainteresowanie naszą ofertą.</p>
+<p>W załączniku przesyłamy indywidualną wycenę strony internetowej, przygotowaną na podstawie wybranych przez Państwa opcji w kalkulatorze Eniverse.</p>
+<p>Oferta jest ważna przez 30 dni od daty jej wygenerowania.</p>
+<p>W przypadku dodatkowych pytań pozostajemy do Państwa dyspozycji.</p>
+<p>Pozdrawiamy,<br><strong>Zespół Eniverse</strong><br><a href="https://eniverse.pl/">www.eniverse.pl</a></p>
