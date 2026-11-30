@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Eniverse Quote Mail
  * Description: Czytelne wyceny kalkulatora stron WWW w Contact Form 7.
- * Version: 1.3.3
+ * Version: 1.3.4
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -145,6 +145,20 @@ function eniverse_quote_pdf_client_message($model) {
     $body .= '<p style="border-top:1px solid #e6e9ec;padding-top:12px;color:#59636d;font-size:12px">Eniverse — Agencja interaktywna<br>eniverse.pl</p></td></tr></table></div>';
     return $body;
 }
+/* PDF Lead agency: contact notification only; the detailed offer is attached. */
+function eniverse_quote_pdf_agency_message($posted) {
+    $name=eniverse_quote_mail_text($posted['client_name']??'');
+    $email=eniverse_quote_mail_text($posted['client_email']??'');
+    $phone=eniverse_quote_mail_text($posted['client_phone']??'');
+    $body = '<div style="background-color:#f5f6f7;padding:12px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:800px;margin:0 auto;background-color:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#101112;font-size:15px;line-height:1.55"><tr><td style="padding:24px">';
+    $body .= '<div style="font-size:28px;font-weight:bold;letter-spacing:-1px">eniverse<span style="color:#DD0629">.</span></div><div style="border-top:3px solid #DD0629;margin:12px 0 22px"></div>';
+    $body .= '<div style="color:#DD0629;font-size:11px;font-weight:bold;letter-spacing:1px">NOWY LEAD – PDF</div><h1 style="font-size:25px;line-height:1.25;margin:10px 0 20px">Nowa wycena PDF</h1>';
+    $body .= '<p>Klient <strong>'.$name.'</strong> wygenerował wycenę za pomocą kalkulatora Eniverse i skorzystał z opcji otrzymania pliku PDF.</p>';
+    $body .= '<div style="background-color:#f5f6f7;padding:16px 20px;margin:18px 0"><div style="font-size:12px;color:#59636d;font-weight:bold;margin-bottom:8px">DANE KONTAKTOWE KLIENTA</div><strong>'.$name.'</strong><br>E-mail: '.$email.'<br>Telefon: '.$phone.'</div>';
+    $body .= '<p>Pełna wycena wraz z konfiguracją znajduje się w załączonym pliku PDF.</p>';
+    $body .= '<p style="border-top:1px solid #e6e9ec;padding-top:12px;color:#59636d;font-size:12px">Eniverse — Agencja interaktywna<br>eniverse.pl<br>Wiadomość wygenerowana automatycznie przez kalkulator.</p></td></tr></table></div>';
+    return $body;
+}
 function eniverse_quote_mail_components($components, $form, $mail = null) {
     $body = isset($components['body']) ? $components['body'] : '';
     // Sprawdź zapisany szablon zamiast danych przesłanych przez klienta.
@@ -162,7 +176,7 @@ function eniverse_quote_mail_components($components, $form, $mail = null) {
         $submission=WPCF7_Submission::get_instance();
         if (!$submission) return $components;
         $components['body']=$name==='mail'
-            ? eniverse_quote_mail_render($model,$submission->get_posted_data(),true,true)
+            ? eniverse_quote_pdf_agency_message($submission->get_posted_data())
             : eniverse_quote_pdf_client_message($model);
         $components['attachments']=array_values(array_unique(array_merge((array)($components['attachments']??array()),array($GLOBALS['eniverse_quote_pdf_file']))));
         return $components;
