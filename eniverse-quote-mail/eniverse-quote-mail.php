@@ -23,6 +23,18 @@ function eniverse_quote_mail_rows($rows) {
     }
     return $out.'</table>';
 }
+function eniverse_quote_mail_cards($rows) {
+    $out = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:separate;border-spacing:6px;margin:0 -6px">';
+    foreach (array_chunk(array_slice($rows,0,20), 2) as $pair) {
+        $out .= '<tr>';
+        foreach ($pair as $row) {
+            $out .= '<td width="50%" valign="top" style="background-color:#f5f6f7;padding:14px"><div style="font-size:12px;color:#59636d">'.eniverse_quote_mail_text($row[0]).'</div><div style="font-size:21px;font-weight:bold;color:'.($row[0]==='Zaliczka'?'#DD0629':'#101112').'">'.eniverse_quote_mail_text($row[1]).'</div></td>';
+        }
+        if (count($pair)===1) $out .= '<td width="50%"></td>';
+        $out .= '</tr>';
+    }
+    return $out.'</table>';
+}
 function eniverse_quote_mail_section($title, $rows) {
     if (!is_array($rows) || !$rows) return '';
     return '<h2 style="font-size:19px;line-height:1.3;margin:25px 0 10px;color:#101112">'.esc_html($title).'</h2>'.eniverse_quote_mail_rows($rows);
@@ -43,7 +55,7 @@ function eniverse_quote_mail_render($model, $posted, $agency) {
     $heading = $agency ? 'Zapytanie o stronę internetową' : ($subscription && $model['billing']==='monthly' ? 'Twoja strona internetowa bez dużej inwestycji na start.' : ($subscription?'Twoja strona internetowa w atrakcyjnej cenie.':'Twój projekt zaczyna się tutaj.'));
     $body .= '<h1 style="font-size:25px;line-height:1.25;margin:10px 0 20px">'.esc_html($heading).'</h1>';
     if ($agency) {
-        $body .= eniverse_quote_mail_rows($model['highlights']);
+        $body .= eniverse_quote_mail_cards($model['highlights']);
         $contact = array(array('Imię i nazwisko / Firma',$posted['client_name']??''),array('Adres e-mail',$posted['client_email']??''));
         if (!empty($posted['client_phone'])) $contact[] = array('Telefon',$posted['client_phone']);
         $contact[] = array('Posiada stronę internetową',$posted['has_site']??'');
@@ -52,9 +64,9 @@ function eniverse_quote_mail_render($model, $posted, $agency) {
     } else {
         $body .= '<p>Dzień dobry,</p><p>Dziękujemy za zainteresowanie usługami Eniverse i skorzystanie z naszego kalkulatora. Poniżej znajdziesz podsumowanie Twojej konfiguracji, szczegółową wycenę oraz harmonogram płatności.</p>';
         $body .= '<div style="background-color:#f5f6f7;padding:20px;margin:20px 0"><div style="font-size:11px;color:#59636d;font-weight:bold">TWÓJ WYBRANY PAKIET</div><div style="font-size:24px;font-weight:bold">'.$package.'</div><div style="font-size:27px;color:#DD0629;font-weight:bold;margin:10px 0">'.eniverse_quote_mail_text($model['hero']).'</div><div>'.eniverse_quote_mail_text($model['heroNote']).'</div>';
-        if ($subscription && $model['billing']==='annual') {
+        if ($subscription) {
             foreach ($model['highlights'] as $row) {
-                if (in_array($row[0],array('Usługi miesięczne','Usługi roczne'),true)) $body .= '<div style="margin-top:10px"><strong>'.eniverse_quote_mail_text($row[1]).'</strong> — '.eniverse_quote_mail_text($row[0]).' od uruchomienia.</div>';
+                if (is_array($row) && isset($row[0],$row[1]) && in_array($row[0],$model['billing']==='annual'?array('Usługi miesięczne','Usługi roczne'):array('Rata pakietu i dodatków','Usługi miesięczne','Usługi roczne'),true)) $body .= '<div style="margin-top:10px"><strong>'.eniverse_quote_mail_text($row[1]).'</strong> — '.eniverse_quote_mail_text($row[0]).($row[0]==='Rata pakietu i dodatków'?'':' od uruchomienia').'.</div>';
             }
         }
         $body .= '</div>';
@@ -78,8 +90,15 @@ function eniverse_quote_mail_render($model, $posted, $agency) {
 }
 function eniverse_quote_mail_components($components, $form, $mail = null) {
     $body = isset($components['body']) ? $components['body'] : '';
-    $agency = strpos($body,'ENIVERSE_QUOTE_AGENCY_V1') !== false;
-    $client = strpos($body,'ENIVERSE_QUOTE_CLIENT_V1') !== false;
+    // Sprawdź zapisany szablon zamiast danych przesłanych przez klienta.
+    if (!is_object($mail) || !method_exists($mail,'name') || !is_object($form) || !method_exists($form,'prop')) return $components;
+    $name = $mail->name();
+    if (!in_array($name,array('mail','mail_2'),true)) return $components;
+    $template = $form->prop($name);
+    if (!is_array($template) || empty($template['use_html'])) return $components;
+    $template_body = (string)($template['body']??'');
+    $agency = $name==='mail' && strpos($template_body,'ENIVERSE_QUOTE_AGENCY_V1') !== false;
+    $client = $name==='mail_2' && strpos($template_body,'ENIVERSE_QUOTE_CLIENT_V1') !== false;
     if (!$agency && !$client) return $components;
     // Jedynie szablony z jawnym znacznikiem; bez zmian odbiorcy, nagłówków i ochrony CF7.
     $components['body'] = str_replace(array('ENIVERSE_QUOTE_AGENCY_V1','ENIVERSE_QUOTE_CLIENT_V1'),'', $body);
@@ -95,6 +114,13 @@ function eniverse_quote_mail_components($components, $form, $mail = null) {
     if (!is_array($model) || ($model['v']??null)!==1) return $components;
     foreach (array('package','billing','hero','heroNote','depositNote') as $key) if (!isset($model[$key]) || !is_string($model[$key])) return $components;
     foreach (array('config','project','cyc','payments','included','highlights') as $key) if (!isset($model[$key]) || !is_array($model[$key])) return $components;
+    if (!in_array($model['billing'],array('project','annual','monthly'),true)) return $components;
+    foreach (array('config','project','cyc','payments','highlights') as $key) {
+        foreach ($model[$key] as $row) {
+            if (!is_array($row) || !isset($row[0],$row[1]) || !is_string($row[0]) || !is_string($row[1])) return $components;
+            if (isset($row[2]) && !is_string($row[2])) return $components;
+        }
+    }
     $components['body'] = eniverse_quote_mail_render($model,$posted,$agency);
     return $components;
 }
