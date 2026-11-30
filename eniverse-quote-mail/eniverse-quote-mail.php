@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Eniverse Quote Mail
  * Description: Czytelne wyceny kalkulatora stron WWW w Contact Form 7.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -10,18 +10,54 @@ if (!defined('ABSPATH')) exit;
 function eniverse_quote_mail_text($value) {
     return esc_html(is_scalar($value) ? (string) $value : '');
 }
-function eniverse_quote_mail_rows($rows) {
-    $out = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px;line-height:1.5">';
+function eniverse_quote_mail_rows($rows, $mode = 'config') {
+    $out = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px;line-height:1.55">';
+    if ($mode === 'price') $out .= '<tr><td style="padding:8px 10px;color:#59636d;font-size:12px;border-bottom:1px solid #dfe3e7">Wybrana pozycja</td><td align="right" style="padding:8px 10px;color:#59636d;font-size:12px;border-bottom:1px solid #dfe3e7">Cena netto</td></tr>';
     foreach (array_slice(is_array($rows) ? $rows : array(), 0, 200) as $row) {
         if (!is_array($row) || !isset($row[0], $row[1])) continue;
         $total = isset($row[3]) && $row[3] === 'total';
-        $style = $total ? 'background-color:#f0f2f4;font-size:16px;font-weight:bold;' : 'border-bottom:1px solid #e6e9ec;';
-        $out .= '<tr><td valign="top" width="55%" style="padding:10px 12px;'.$style.'"><strong>'.eniverse_quote_mail_text($row[0]).'</strong></td>';
-        $out .= '<td align="right" valign="top" style="padding:10px 12px;'.$style.'"><strong>'.eniverse_quote_mail_text($row[1]).'</strong>';
-        if (!empty($row[2])) $out .= '<br><span style="font-size:12px;color:#59636d;font-weight:normal">'.eniverse_quote_mail_text($row[2]).'</span>';
+        $summary = $row[0] === 'Suma dodatków';
+        $promo = $mode === 'price' && isset($row[2]) && strpos($row[2], 'Cena promocyjna; regularna ') === 0;
+        $style = $total ? 'background-color:#f0f2f4;' : 'border-bottom:1px solid #e6e9ec;';
+        $label = $total || ($mode === 'price' && !$summary) ? 'font-weight:bold;color:#101112;' : 'font-weight:normal;color:#59636d;';
+        $size = $total ? 'font-size:20px;' : 'font-size:14px;';
+        $out .= '<tr><td valign="middle" width="55%" style="padding:'.($total?'15px':'10px').' 10px;'.$style.$label.'">'.eniverse_quote_mail_text($row[0]).'</td>';
+        $out .= '<td align="right" valign="middle" style="padding:'.($total?'15px':'10px').' 10px;'.$style.'">';
+        if ($promo) $out .= '<span style="color:#59636d;font-size:13px;text-decoration:line-through">'.eniverse_quote_mail_text(substr($row[2],strlen('Cena promocyjna; regularna '))).'</span><br>';
+        $out .= '<strong style="'.$size.'color:'.($promo?'#DD0629':'#101112').';font-weight:bold">'.eniverse_quote_mail_text($row[1]).'</strong>';
+        if (!empty($row[2])) $out .= '<br><span style="font-size:12px;color:#59636d;font-weight:normal">'.($promo?'Cena promocyjna':eniverse_quote_mail_text($row[2])).'</span>';
         $out .= '</td></tr>';
     }
     return $out.'</table>';
+}
+function eniverse_quote_mail_payment_block($title, $rows, $accent = false) {
+    if (!$rows) return '';
+    $out = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:separate;margin:0 0 12px"><tr><td bgcolor="#f5f6f7" style="background-color:#f5f6f7;padding:18px;border:1px solid #e6e9ec;border-radius:8px"><div style="font-size:11px;color:#59636d;font-weight:bold;letter-spacing:.5px;margin-bottom:8px">'.esc_html($title).'</div>';
+    $out .= '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px;line-height:1.5">';
+    foreach ($rows as $row) {
+        $total = isset($row[3]) && $row[3] === 'total';
+        if ($total) {
+            $out .= '<tr><td colspan="2" style="padding:12px 0 0;border-top:1px solid #dce1e5"><div style="font-size:14px;font-weight:bold;color:#101112">'.eniverse_quote_mail_text($row[0]).'</div><div style="font-size:26px;line-height:1.3;font-weight:bold;color:'.($accent?'#DD0629':'#101112').'">'.eniverse_quote_mail_text($row[1]).'</div></td></tr>';
+        } else {
+            $out .= '<tr><td valign="top" style="padding:6px 12px 6px 0;color:#59636d;font-weight:normal">'.eniverse_quote_mail_text($row[0]).'</td><td align="right" valign="top" style="padding:6px 0;color:#101112;font-weight:bold">'.eniverse_quote_mail_text($row[1]).'</td></tr>';
+        }
+    }
+    return $out.'</table></td></tr></table>';
+}
+function eniverse_quote_mail_payments($rows) {
+    $deposit = $launch = $later = array();
+    foreach ($rows as $row) {
+        $label = $row[0];
+        if (strpos($label,'Rozpoczęcie projektu') === 0) $deposit[] = $row;
+        elseif (strpos($label,'Kolejne ') === 0 || strpos($label,'Płatność za pakiet — okres ') === 0 || strpos($label,'Łączna opłata miesięczna podczas') === 0) $later[] = $row;
+        else $launch[] = $row;
+    }
+    $index = 1;
+    $out = '';
+    if ($deposit) $out .= eniverse_quote_mail_payment_block(sprintf('%02d / ROZPOCZĘCIE PROJEKTU',$index++),$deposit,true);
+    if ($launch) $out .= eniverse_quote_mail_payment_block(sprintf('%02d / URUCHOMIENIE STRONY',$index++),$launch,true);
+    if ($later) $out .= eniverse_quote_mail_payment_block(sprintf('%02d / KOLEJNE PŁATNOŚCI',$index),$later,true);
+    return $out;
 }
 function eniverse_quote_mail_cards($rows) {
     $out = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:separate;border-spacing:6px;margin:0 -6px">';
@@ -35,16 +71,16 @@ function eniverse_quote_mail_cards($rows) {
     }
     return $out.'</table>';
 }
-function eniverse_quote_mail_section($title, $rows) {
+function eniverse_quote_mail_section($title, $rows, $mode = 'config') {
     if (!is_array($rows) || !$rows) return '';
-    return '<h2 style="font-size:19px;line-height:1.3;margin:25px 0 10px;color:#101112">'.esc_html($title).'</h2>'.eniverse_quote_mail_rows($rows);
+    return '<h2 style="font-size:20px;line-height:1.3;margin:30px 0 12px;color:#101112">'.esc_html($title).'</h2>'.eniverse_quote_mail_rows($rows,$mode);
 }
 function eniverse_quote_mail_list($items) {
-    $out = '<ul style="padding-left:22px;margin:10px 0;line-height:1.55">';
+    $out = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px;line-height:1.55">';
     foreach (array_slice(is_array($items) ? $items : array(), 0, 200) as $item) {
-        if (is_scalar($item) && (string)$item !== '') $out .= '<li style="margin:5px 0">'.eniverse_quote_mail_text($item).'</li>';
+        if (is_scalar($item) && (string)$item !== '') $out .= '<tr><td valign="top" width="22" style="padding:4px 6px 4px 0;color:#DD0629;font-weight:bold">&#10003;</td><td valign="top" style="padding:4px 0;color:#101112">'.eniverse_quote_mail_text($item).'</td></tr>';
     }
-    return $out.'</ul>';
+    return $out.'</table>';
 }
 function eniverse_quote_mail_render($model, $posted, $agency) {
     $package = eniverse_quote_mail_text($model['package']);
@@ -63,8 +99,11 @@ function eniverse_quote_mail_render($model, $posted, $agency) {
         $body .= eniverse_quote_mail_section('01. Dane klienta',$contact);
     } else {
         $body .= '<p>Dzień dobry,</p><p>Dziękujemy za zainteresowanie usługami Eniverse i skorzystanie z naszego kalkulatora. Poniżej znajdziesz podsumowanie Twojej konfiguracji, szczegółową wycenę oraz harmonogram płatności.</p>';
-        $body .= '<div style="background-color:#f5f6f7;padding:20px;margin:20px 0"><div style="font-size:11px;color:#59636d;font-weight:bold">TWÓJ WYBRANY PAKIET</div><div style="font-size:24px;font-weight:bold">'.$package.'</div><div style="font-size:27px;color:#DD0629;font-weight:bold;margin:10px 0">'.eniverse_quote_mail_text($model['hero']).'</div><div>'.eniverse_quote_mail_text($model['heroNote']).'</div>';
+        $body .= '<div style="background-color:#f5f6f7;padding:20px;margin:20px 0"><div style="font-size:11px;color:#59636d;font-weight:bold">TWÓJ WYBRANY PAKIET</div><div style="font-size:24px;font-weight:bold">'.$package.'</div><div style="font-size:30px;color:#DD0629;font-weight:bold;margin:10px 0">'.eniverse_quote_mail_text($model['hero']).'</div><div>'.eniverse_quote_mail_text($model['heroNote']).'</div>';
         if ($subscription) {
+            foreach ($model['config'] as $row) {
+                if ($row[0]==='Okres umowy') $body .= '<div style="margin-top:8px;font-size:13px;color:#59636d">Umowa na '.eniverse_quote_mail_text($row[1]).'</div>';
+            }
             foreach ($model['highlights'] as $row) {
                 if (is_array($row) && isset($row[0],$row[1]) && in_array($row[0],$model['billing']==='annual'?array('Usługi miesięczne','Usługi roczne'):array('Rata pakietu i dodatków','Usługi miesięczne','Usługi roczne'),true)) $body .= '<div style="margin-top:10px"><strong>'.eniverse_quote_mail_text($row[1]).'</strong> — '.eniverse_quote_mail_text($row[0]).($row[0]==='Rata pakietu i dodatków'?'':' od uruchomienia').'.</div>';
             }
@@ -72,18 +111,18 @@ function eniverse_quote_mail_render($model, $posted, $agency) {
         $body .= '</div>';
     }
     $body .= eniverse_quote_mail_section($agency?'02. Wybrana konfiguracja':'Twój wybrany zakres',$model['config']);
-    $body .= eniverse_quote_mail_section($agency?'03. Wycena pakietu i dodatków':'Twoja wycena',$model['project']);
+    $body .= eniverse_quote_mail_section($agency?'03. Wycena pakietu i dodatków':'Twoja wycena',$model['project'],'price');
     if (!empty($model['cyc'])) {
-        $body .= eniverse_quote_mail_section($agency?'04. Wybrane usługi cykliczne i uruchomienie':'Twoje dodatkowe usługi',$model['cyc']);
+        $body .= eniverse_quote_mail_section($agency?'04. Wybrane usługi cykliczne i uruchomienie':'Twoje dodatkowe usługi',$model['cyc'],'price');
         $body .= '<p style="font-size:13px;color:#59636d">Za dodatkowe usługi płacisz dopiero od momentu uruchomienia strony internetowej.</p>';
     }
-    $body .= '<h2 style="font-size:19px;margin:25px 0 10px">'.($agency?'Harmonogram płatności':'Jak wygląda rozliczenie?').'</h2>';
+    $body .= '<h2 style="font-size:20px;margin:30px 0 12px">'.($agency?'Harmonogram płatności':'Jak wygląda rozliczenie?').'</h2>';
     if (!empty($model['depositNote'])) $body .= '<p style="border-left:3px solid #DD0629;padding-left:12px">'.eniverse_quote_mail_text($model['depositNote']).'</p>';
-    $body .= eniverse_quote_mail_rows($model['payments']);
-    if (!empty($model['included'])) $body .= '<h2 style="font-size:19px;margin:25px 0 10px">'.($agency?'Pozostały zakres w cenie pakietu':'Co zawiera Twój pakiet?').'</h2>'.eniverse_quote_mail_list($model['included']);
+    $body .= eniverse_quote_mail_payments($model['payments']);
+    if (!empty($model['included'])) $body .= '<h2 style="font-size:20px;margin:30px 0 12px">'.($agency?'Pozostały zakres w cenie pakietu':'Co zawiera Twój pakiet?').'</h2>'.eniverse_quote_mail_list($model['included']);
     $body .= '<p style="font-size:12px;color:#59636d;border-top:1px solid #e6e9ec;padding-top:12px">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p>';
     if (!$agency) {
-        $body .= '<h2 style="font-size:19px;margin:25px 0 10px">Co dalej?</h2><p>Skontaktujemy się z Tobą, aby omówić szczegóły projektu, doprecyzować zakres realizacji i odpowiedzieć na Twoje pytania.</p><p>Przesłana konfiguracja jest wstępną wyceną i nie stanowi zobowiązania do zakupu.</p><p><a href="https://eniverse.pl/" style="display:inline-block;background-color:#101112;color:#ffffff;padding:12px 20px;text-decoration:none;font-weight:bold">Poznaj bliżej Eniverse</a></p><p>Pozdrawiamy,<br><strong>Zespół Eniverse</strong></p>';
+        $body .= '<h2 style="font-size:20px;margin:30px 0 12px">Co dalej?</h2><p>Skontaktujemy się z Tobą, aby omówić szczegóły projektu, doprecyzować zakres realizacji i odpowiedzieć na Twoje pytania.</p><p>Przesłana konfiguracja jest wstępną wyceną i nie stanowi zobowiązania do zakupu.</p><p><a href="https://eniverse.pl/" style="display:inline-block;background-color:#101112;color:#ffffff;padding:12px 20px;text-decoration:none;font-weight:bold">Poznaj bliżej Eniverse</a></p><p>Pozdrawiamy,<br><strong>Zespół Eniverse</strong></p>';
     }
     $body .= '<p style="border-top:1px solid #e6e9ec;padding-top:12px;color:#59636d;font-size:12px">Eniverse — Agencja interaktywna<br>eniverse.pl<br>'.($agency?'Wiadomość wygenerowana automatycznie przez kalkulator.':'').'</p></td></tr></table></div>';
     return $body;
