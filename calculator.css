@@ -3022,3 +3022,64 @@ dialog#eni-calc-portal::backdrop{background:transparent!important;}
 @media(max-width:720px){
   :is(#eni-calc,#eni-calc-portal) #ec-template-options {grid-template-columns:1fr!important;}
 }
+
+/* 20261130-22: compact summary; scoped to the final calculator step only. */
+:is(#eni-calc,#eni-calc-portal) #ec-summary.ec-compact-summary:not([hidden]){
+ display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;
+ align-content:start;align-items:stretch;padding:18px 24px;background:#f5f6f7;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-summary.ec-compact-summary > *{flex:0 0 auto;min-width:0;max-width:100%;box-sizing:border-box;}
+:is(#eni-calc,#eni-calc-portal) .ec-compact-head > span{font-size:10px;font-weight:600;letter-spacing:1px;color:#65717c;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-head h3{font-size:25px;line-height:1.15;margin:4px 0;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-head p{margin:0;color:#59636d;font-size:13px;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-card,
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-stage,
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-details{margin:0;border:1px solid #dce1e6;border-radius:8px;background:#fff;padding:12px 14px;min-width:0;box-shadow:none;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-card h4,
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-payments h4{font-size:16px;line-height:1.35;margin:0 0 7px;font-weight:650;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:6px 0;font-size:13px;line-height:1.4;border-bottom:1px solid #edf0f2;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-row > span:first-child{min-width:0;overflow-wrap:anywhere;flex:1 1 auto;color:#313840;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-value{flex:0 1 auto;max-width:52%;min-width:0;text-align:right;font-weight:600;overflow-wrap:anywhere;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-row small,
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-sum small{display:block;color:#65717c;font-size:11px;font-weight:400;line-height:1.35;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-sum{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f0f2f4;border-radius:5px;padding:10px 12px;margin:8px 0 0;font-size:13px;font-weight:600;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-sum > strong{color:#DD0629;font-size:clamp(16px,1.35vw,22px);line-height:1.2;text-align:right;white-space:normal;flex:0 0 auto;max-width:56%;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-accent{color:#DD0629;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-row del{font-size:11px;color:#65717c;font-weight:400;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-details > summary{list-style:none;cursor:pointer;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:10px;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-details > summary::-webkit-details-marker{display:none;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-details > summary::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 3px 4px;flex-shrink:0;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-details[open] > summary::after{transform:rotate(225deg);margin:4px 3px 0;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-card > .ec-compact-details{padding:9px 0;border:none;color:#DD0629;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-details-body{padding-top:7px;color:#101112;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-fees{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:7px;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-fees .ec-compact-sum{display:block;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-fees .ec-compact-sum > strong{display:block;text-align:left;max-width:100%;margin-top:5px;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-payments{display:flex;flex-direction:column;gap:8px;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-payments h4{margin:0;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-stage-title{font-size:11px;color:#59636d;font-weight:650;text-transform:uppercase;letter-spacing:.35px;line-height:1.4;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-stage-title > span{color:#101112;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-stage .ec-compact-sum{padding:7px 0 0;background:transparent;margin-top:3px;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-stage .ec-compact-row:last-child{border-bottom:0;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-note{display:block;margin:7px 0 0;color:#65717c;font-size:11px;line-height:1.45;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary.ec-compact-summary > .ec-summary-template-line{display:flex;margin:0;padding:7px 0;flex-wrap:wrap;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary.ec-compact-summary > .ec-direct-summary-switch{margin:0;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-summary-billing{margin:0 0 8px;padding:0 0 8px;border-bottom:1px solid #e6e9ec;}
+:is(#eni-calc,#eni-calc-portal) .ec-privacy-field{display:flex;align-items:flex-start;gap:9px;margin:12px 0;font-size:12px;line-height:1.5;color:#59636d;}
+:is(#eni-calc,#eni-calc-portal) #ec-privacy-ack{appearance:auto!important;display:inline-block!important;width:17px!important;height:17px!important;flex:0 0 17px;margin:2px 0 0!important;accent-color:#DD0629;cursor:pointer;}
+:is(#eni-calc,#eni-calc-portal) .ec-privacy-field label{cursor:pointer;font-size:12px;line-height:1.5;color:#313840;}
+:is(#eni-calc,#eni-calc-portal) .ec-privacy-field a{color:#DD0629;text-decoration:underline;font-size:12px;}
+:is(#eni-calc,#eni-calc-portal) #ec-privacy-ack[aria-invalid="true"]{outline:2px solid #DD0629;outline-offset:2px;}
+:is(#eni-calc,#eni-calc-portal) #ec-summary summary:focus-visible,
+:is(#eni-calc,#eni-calc-portal) #ec-privacy-ack:focus-visible{outline:2px solid #DD0629;outline-offset:3px;}
+@media(max-width:760px){
+ :is(#eni-calc,#eni-calc-portal) #ec-summary.ec-compact-summary:not([hidden]){max-height:min(43dvh,350px);padding:10px 12px;gap:8px;overflow-y:auto;}
+ :is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-card,:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-stage{padding:9px 11px;}
+ :is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-row{font-size:12px;gap:8px;}
+}
+@media(min-width:761px) and (max-height:850px){
+ :is(#eni-calc,#eni-calc-portal) #ec-summary.ec-compact-summary:not([hidden]){padding:12px 16px;gap:8px;}
+ :is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-card,:is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-stage{padding:9px 12px;}
+ :is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-row{padding:4px 0;font-size:12px;}
+ :is(#eni-calc,#eni-calc-portal) #ec-summary .ec-compact-sum{padding:7px 10px;margin-top:5px;}
+}
