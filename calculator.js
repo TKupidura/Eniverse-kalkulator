@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-26";
+        root.dataset.calculatorBuild = "20261130-27";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -263,6 +263,10 @@
             : n === 1
               ? "1 sesja poprawek w cenie"
               : n + " sesje poprawek w cenie";
+        // Keep the five-section scope in one row in the configurator and customer quote.
+        function scopeChips(p) {
+          return p.chips.length===5?["5 sekcji: "+p.chips.join(", ")]:p.chips;
+        }
         function fixed(p) {
           const a = [
             ["Strona dopasowana do urządzeń mobilnych", true],
@@ -966,7 +970,7 @@
           q("#ec-billing-section").hidden = !p.recurring;
           q("#ec-structure").textContent =
             p.structure + ". Dodatki naliczane ponad zakres bazowy.";
-          q("#ec-chips").innerHTML = p.chips
+          q("#ec-chips").innerHTML = scopeChips(p)
             .map((x) => `<span class="ec-chip">✓ ${x}</span>`)
             .join("");
           q("#ec-sections").value = s.sections;
@@ -1602,7 +1606,7 @@
         function annualCostLabel(){return "Usługi od uruchomienia";}
         function subscriptionDeposit(plan){
           const cfg=cennik.pakiety.find(x=>x.id==="mini")?.zaliczka||{};
-          const threshold=Number(cfg.progKwotowy??1000),percent=Number(cfg.procent??40);
+          const threshold=Number(cfg.progKwotowy??1000),percent=Number(cfg.procent??50);
           const active=cfg.aktywna!==false&&plan.annual&&plan.contract>threshold&&percent>0;
           const amount=active?roundMoney(plan.contract*percent/100):0;
           let rest=amount;
@@ -1676,7 +1680,7 @@
             ...(cennik.szkolenia.length?[["Szkolenie",trainingLabel()]]:[]),
             ["Rundy poprawek",String(p.revisions+s.revisions)+" ("+p.revisions+" w cenie, "+s.revisions+" dodatkowych)"],
             ...(s.languages?.length?[["Dodatkowe języki",s.languages.length+" — "+s.languages.join(", ")]]:[])];
-          const included=[...fixed(p).filter(x=>x[1]).map(x=>x[0]),...p.chips,
+          const included=[...fixed(p).filter(x=>x[1]).map(x=>x[0]),...scopeChips(p),
             ...[...extraServices,...seoServices].filter(([key])=>serviceIncluded(p,key)).map(([,label])=>label),
             ...annualServices.filter(x=>annualIncluded(p,x.id)).map(x=>x.nazwa+" — "+(p.recurring?"w okresie umowy":p.hosting==="year"?"w cenie na pierwszy rok":"w cenie pakietu"))].filter(Boolean);
           const line=x=>[x[0],rateMoney(x[2],x[3]),x[4]>0?x[4]+" × "+rateMoney(x[5],x[3]):""];
