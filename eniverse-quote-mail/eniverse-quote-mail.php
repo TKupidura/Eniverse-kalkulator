@@ -185,8 +185,13 @@ function eniverse_quote_is_form($form) {
         && is_array($client) && !empty($client['active']) && !empty($client['use_html']) && strpos((string)($client['body']??''),'ENIVERSE_QUOTE_CLIENT_V1')!==false;
 }
 function eniverse_quote_prepare_pdf($form,&$abort,$submission) {
-    if ($abort || !eniverse_quote_is_form($form)) return;
+    if ($abort) return;
     $posted=$submission->get_posted_data();
+    if (!eniverse_quote_is_form($form)) {
+        $mail=$form->prop('mail');
+        if (($posted['quote_mode']??'')==='pdf' && is_array($mail) && strpos((string)($mail['body']??''),'ENIVERSE_QUOTE_AGENCY_V1')!==false) $abort=true;
+        return;
+    }
     $model=eniverse_quote_pdf_model($posted['quote_layout']??'');
     if (!$model || !function_exists('wpcf7_upload_tmp_dir')) {$abort=true;return;}
     $mode=$posted['quote_mode']??'inquiry';
