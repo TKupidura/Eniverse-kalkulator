@@ -79,6 +79,7 @@ class Eniverse_Quote_PDF {
         $this->rect(40,52,515,2.4,'0.867 0.024 0.161');
     }
     private function room($h) {if ($this->y+$h>790) $this->page();}
+    public function serviceSection() {if ($this->y>480) $this->page();}
     public function title($s) {$this->room(38);$this->y+=14;$this->txt(40,$this->y,$s,14,true);$this->y+=12;}
     public function paragraph($s,$size=10,$color='0.30 0.35 0.39') {
         foreach ($this->wrap($s,$size,510) as $line) {$this->room($size+5);$this->txt(40,$this->y+$size,$line,$size,false,$color);$this->y+=$size+5;}
@@ -103,6 +104,7 @@ class Eniverse_Quote_PDF {
                 $label=$this->wrap($r[0],9,105);$value=$this->wrap($r[1],9,135);
                 $cells[]=array($label,$value);$h=max($h,max(count($label),count($value))*13+9);
             }
+            if ($h>500) {foreach ($pair as $r) $this->paragraph($r[0].': '.$r[1]);continue;}
             $this->room($h);
             foreach ($cells as $i=>$c) {
                 $x=40+$i*261;$yy=$this->y+11;
@@ -119,6 +121,7 @@ class Eniverse_Quote_PDF {
         foreach (array_chunk($items,2) as $pair) {
             $cells=array();$h=0;
             foreach ($pair as $item) {$lines=$this->wrap($item,9,230);$cells[]=$lines;$h=max($h,count($lines)*12+5);}
+            if ($h>500) {foreach ($pair as $item) $this->paragraph('• '.$item,9);continue;}
             $this->room($h);
             foreach ($cells as $i=>$lines) {
                 $x=40+$i*261;$yy=$this->y+10;
@@ -185,7 +188,7 @@ function eniverse_quote_pdf_generate($m) {
     $p=new Eniverse_Quote_PDF();$p->hero($m);
     $p->title('01. Wybrana konfiguracja');$p->configGrid($m['config']);
     $p->title('02. Szczegółowa wycena');$p->rows($m['project']);
-    if ($m['cyc']) {$p->title('03. Wybrane usługi');$p->rows($m['cyc']);$p->paragraph('Usługi rozliczane od uruchomienia strony.');}
+    if ($m['cyc']) {$p->serviceSection();$p->title('03. Wybrane usługi');$p->rows($m['cyc']);$p->paragraph('Usługi rozliczane od uruchomienia strony.');}
     $p->title('Harmonogram płatności');
     if ($m['depositNote']!=='') $p->paragraph($m['depositNote']);
     $stages=array('ROZPOCZĘCIE PROJEKTU'=>array(),'URUCHOMIENIE STRONY'=>array(),'KOLEJNE PŁATNOŚCI'=>array());
