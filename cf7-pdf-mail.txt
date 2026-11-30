@@ -1,20 +1,10 @@
-Do: dotychczasowy adres skrzynki agencyjnej (skopiuj z Mail obecnego formularza)
-Od: dotychczasowy zweryfikowany nadawca Eniverse (skopiuj z Mail obecnego formularza)
-Temat: [NOWY LEAD – PDF] [package_name] | [client_name]
-Dodatkowe nagłówki:
-Reply-To: [client_email]
-
-Użyj treści w formacie HTML: TAK.
-Załączniki plików: pozostaw puste (wtyczka dołączy PDF automatycznie).
-
-Treść wiadomości (wklej wyłącznie blok poniżej, łącznie ze znacznikami ENIVERSE):
+PDF Lead – zmiany w kopii istniejącego Mail.
+Zachowaj Do, Od, temat, nagłówki, HTML, dotychczasowe ustawienia wysyłki.
+Opcjonalnie zmień tylko temat na [NOWY LEAD – PDF] [package_name] | [client_name].
+Usuń odwołania do usuniętych pól has_site, existing_site_url, quote_copy_email, jeśli występują w ustawieniach kopii.
+Zastąp treść wiadomości poniższym blokiem (wtyczka nadal renderuje dotychczasowy pełny styl Eniverse):
 
 ENIVERSE_PDF_AGENCY_V1
-<p>Klient wygenerował indywidualną wycenę PDF za pomocą kalkulatora Eniverse.</p>
-<p><strong>Dane kontaktowe klienta</strong><br>
-Imię i nazwisko: [client_name]<br>
-Telefon: [client_phone]<br>
-E-mail: [client_email]<br>
-Pakiet: [package_name]</p>
-ENIVERSE_PDF_META_V1
-<p>W załączniku znajduje się kopia wyceny PDF przesłanej do klienta.</p>
+<p><strong>Wycena PDF: [package_name]</strong></p>
+<p>Imię i nazwisko: [client_name]<br>E-mail: [client_email]<br>Telefon: [client_phone]</p>
+<pre style="white-space:pre-wrap">[quote_summary]</pre>

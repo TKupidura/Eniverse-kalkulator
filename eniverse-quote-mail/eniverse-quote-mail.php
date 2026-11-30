@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Eniverse Quote Mail
  * Description: Czytelne wyceny kalkulatora stron WWW w Contact Form 7.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -83,23 +83,25 @@ function eniverse_quote_mail_list($items) {
     }
     return $out.'</table>';
 }
-function eniverse_quote_mail_render($model, $posted, $agency) {
+function eniverse_quote_mail_render($model, $posted, $agency, $pdf_lead = false) {
     $package = eniverse_quote_mail_text($model['package']);
     $subscription = !empty($model['subscription']);
     $body = '<div style="background-color:#f5f6f7;padding:12px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:800px;margin:0 auto;background-color:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#101112;font-size:15px;line-height:1.55"><tr><td style="padding:24px">';
     $body .= '<div style="font-size:28px;font-weight:bold;letter-spacing:-1px">eniverse<span style="color:#DD0629">.</span></div><div style="border-top:3px solid #DD0629;margin:12px 0 22px"></div>';
-    $body .= '<div style="color:#DD0629;font-size:11px;font-weight:bold;letter-spacing:1px">'.($agency?'NOWE ZAPYTANIE':'TWOJA INDYWIDUALNA KONFIGURACJA').'</div>';
-    $heading = $agency ? 'Zapytanie o stronę internetową' : ($subscription && $model['billing']==='monthly' ? 'Twoja strona internetowa bez dużej inwestycji na start.' : ($subscription?'Twoja strona internetowa w atrakcyjnej cenie.':'Twój projekt zaczyna się tutaj.'));
+    $body .= '<div style="color:#DD0629;font-size:11px;font-weight:bold;letter-spacing:1px">'.($agency?($pdf_lead?'NOWY LEAD – PDF':'NOWE ZAPYTANIE'):'TWOJA INDYWIDUALNA KONFIGURACJA').'</div>';
+    $heading = $agency ? ($pdf_lead?'Pobranie wyceny PDF':'Zapytanie o stronę internetową') : ($subscription && $model['billing']==='monthly' ? 'Twoja strona internetowa bez dużej inwestycji na start.' : ($subscription?'Twoja strona internetowa w atrakcyjnej cenie.':'Twój projekt zaczyna się tutaj.'));
     $body .= '<h1 style="font-size:25px;line-height:1.25;margin:10px 0 20px">'.esc_html($heading).'</h1>';
     if ($agency) {
         $body .= eniverse_quote_mail_cards($model['highlights']);
-        $contact = array(array('Imię i nazwisko / Firma',$posted['client_name']??''),array('Adres e-mail',$posted['client_email']??''));
+        $contact = array(array($pdf_lead?'Imię i nazwisko':'Imię i nazwisko / Firma',$posted['client_name']??''),array('Adres e-mail',$posted['client_email']??''));
         if (!empty($posted['client_phone'])) $contact[] = array('Telefon',$posted['client_phone']);
-        $contact[] = array('Posiada stronę internetową',$posted['has_site']??'');
-        if (!empty($posted['existing_site_url'])) $contact[] = array('Adres obecnej strony',$posted['existing_site_url']);
+        if (!$pdf_lead) {
+            $contact[] = array('Posiada stronę internetową',$posted['has_site']??'');
+            if (!empty($posted['existing_site_url'])) $contact[] = array('Adres obecnej strony',$posted['existing_site_url']);
+        }
         $body .= eniverse_quote_mail_section('01. Dane klienta',$contact);
     } else {
-        $body .= '<p>Dzień dobry,</p><p>Dziękujemy za zainteresowanie usługami Eniverse i skorzystanie z naszego kalkulatora. Poniżej znajdziesz podsumowanie Twojej konfiguracji, szczegółową wycenę oraz harmonogram płatności.</p>';
+        $body .= $pdf_lead?'<p>Dzień dobry,</p><p>Dziękujemy za zainteresowanie naszą ofertą. W załączniku przesyłamy indywidualną wycenę przygotowaną za pomocą kalkulatora Eniverse.</p>':'<p>Dzień dobry,</p><p>Dziękujemy za zainteresowanie usługami Eniverse i skorzystanie z naszego kalkulatora. Poniżej znajdziesz podsumowanie Twojej konfiguracji, szczegółową wycenę oraz harmonogram płatności.</p>';
         $body .= '<div style="background-color:#f5f6f7;padding:20px;margin:20px 0"><div style="font-size:11px;color:#59636d;font-weight:bold">TWÓJ WYBRANY PAKIET</div><div style="font-size:24px;font-weight:bold">'.$package.'</div><div style="font-size:30px;color:#DD0629;font-weight:bold;margin:10px 0">'.eniverse_quote_mail_text($model['hero']).'</div><div>'.eniverse_quote_mail_text($model['heroNote']).'</div>';
         if ($subscription) {
             foreach ($model['config'] as $row) {
@@ -122,7 +124,10 @@ function eniverse_quote_mail_render($model, $posted, $agency) {
     $body .= eniverse_quote_mail_payments($model['payments']);
     if (!empty($model['included'])) $body .= '<h2 style="font-size:20px;margin:30px 0 12px">'.($agency?'Pozostały zakres w cenie pakietu':'Co zawiera Twój pakiet?').'</h2>'.eniverse_quote_mail_list($model['included']);
     $body .= '<p style="font-size:12px;color:#59636d;border-top:1px solid #e6e9ec;padding-top:12px">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p>';
-    if (!$agency) {
+    if ($pdf_lead) $body .= '<p style="font-size:13px;border-left:3px solid #DD0629;padding-left:12px">Oferta jest ważna przez 30 dni od daty wygenerowania, do <strong>'.eniverse_quote_mail_text($model['valid_until']??'').'</strong>.</p>';
+    if ($pdf_lead && !$agency) {
+        $body .= '<p>W przypadku dodatkowych pytań pozostajemy do Twojej dyspozycji.</p><p>Pozdrawiamy,<br><strong>Zespół Eniverse</strong></p>';
+    } elseif (!$agency) {
         $body .= '<h2 style="font-size:20px;margin:30px 0 12px">Co dalej?</h2><p>Skontaktujemy się z Tobą, aby omówić szczegóły projektu, doprecyzować zakres realizacji i odpowiedzieć na Twoje pytania.</p><p>Przesłana konfiguracja jest wstępną wyceną i nie stanowi zobowiązania do zakupu.</p><p><a href="https://eniverse.pl/" style="display:inline-block;background-color:#101112;color:#ffffff;padding:12px 20px;text-decoration:none;font-weight:bold">Poznaj bliżej Eniverse</a></p><p>Pozdrawiamy,<br><strong>Zespół Eniverse</strong></p>';
     }
     $body .= '<p style="border-top:1px solid #e6e9ec;padding-top:12px;color:#59636d;font-size:12px">Eniverse — Agencja interaktywna<br>eniverse.pl<br>'.($agency?'Wiadomość wygenerowana automatycznie przez kalkulator.':'').'</p></td></tr></table></div>';
@@ -141,13 +146,10 @@ function eniverse_quote_mail_components($components, $form, $mail = null) {
     if ($mode==='pdf') {
         if (!in_array($name,array('mail','mail_2'),true) || empty($GLOBALS['eniverse_quote_pdf_model']) || empty($GLOBALS['eniverse_quote_pdf_file']) || !is_readable($GLOBALS['eniverse_quote_pdf_file'])) return $components;
         $model=$GLOBALS['eniverse_quote_pdf_model'];
-        // Use the independently editable CF7 templates, not a posted mode or hard-coded subject/body.
-        $meta=array(array('Forma płatności',array('annual'=>'Płatność roczna','monthly'=>'Raty miesięczne','project'=>'Płatność za projekt')[$model['billing']]),array('Wycena',$model['hero']),array('Data wygenerowania',$model['quote_date']),array('Oferta ważna do',$model['valid_until']));
-        $components['body']=str_replace(
-            array('ENIVERSE_PDF_AGENCY_V1','ENIVERSE_PDF_CLIENT_V1','ENIVERSE_PDF_META_V1','ENIVERSE_PDF_VALID_UNTIL_V1'),
-            array('','',$name==='mail'?eniverse_quote_mail_rows($meta):'',eniverse_quote_mail_text($model['valid_until'])),
-            $body
-        );
+        if (!class_exists('WPCF7_Submission')) return $components;
+        $submission=WPCF7_Submission::get_instance();
+        if (!$submission) return $components;
+        $components['body']=eniverse_quote_mail_render($model,$submission->get_posted_data(),$name==='mail',true);
         $components['attachments']=array_values(array_unique(array_merge((array)($components['attachments']??array()),array($GLOBALS['eniverse_quote_pdf_file']))));
         return $components;
     }

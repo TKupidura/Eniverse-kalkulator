@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-29";
+        root.dataset.calculatorBuild = "20261130-30";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -1707,7 +1707,7 @@
         }
         let pdfSending=false;
         function pdfLeadMarkup(){
-          return '<section id="ec-pdf-lead" class="ec-pdf-lead" hidden><h4>Wyślij wycenę na swój e-mail</h4><p>Uzupełnij dane kontaktowe, a otrzymasz wycenę w formacie PDF. Oferta jest ważna przez 30 dni.</p><form id="ec-pdf-form"><label for="ec-pdf-name">Imię i nazwisko *</label><input id="ec-pdf-name" name="pdf_name" autocomplete="name" maxlength="160" required placeholder="Jan Kowalski"><label for="ec-pdf-phone">Numer telefonu *</label><input id="ec-pdf-phone" name="pdf_phone" type="tel" autocomplete="tel" maxlength="40" required placeholder="+48 000 000 000"><label for="ec-pdf-email">Adres e-mail *</label><input id="ec-pdf-email" name="pdf_email" type="email" autocomplete="email" maxlength="254" required placeholder="twoj@email.pl"><label class="ec-pdf-privacy" for="ec-pdf-privacy"><input id="ec-pdf-privacy" type="checkbox" required><span>Potwierdzam zapoznanie się z informacjami o przetwarzaniu danych osobowych. * <a href="https://eniverse.pl/polityka-prywatnosci/" target="_blank" rel="noopener noreferrer">Polityka prywatności</a></span></label><button type="submit" class="ec-pdf-send">Wyślij wycenę PDF</button><p class="ec-compact-note">Otrzymanie wyceny nie zobowiązuje do zakupu.</p></form><p id="ec-pdf-status" role="status" aria-live="polite" hidden></p></section>';
+          return '<section id="ec-pdf-lead" class="ec-pdf-lead" hidden><h4>Wyślij wycenę na swój e-mail</h4><p>Uzupełnij dane kontaktowe, a otrzymasz wycenę w formacie PDF. Oferta jest ważna przez 30 dni.</p><form id="ec-pdf-form"><label for="ec-pdf-name">Imię i nazwisko *</label><input id="ec-pdf-name" name="pdf_name" autocomplete="name" maxlength="160" required placeholder="Jan Kowalski"><label for="ec-pdf-email">Adres e-mail *</label><input id="ec-pdf-email" name="pdf_email" type="email" autocomplete="email" maxlength="254" required placeholder="twoj@email.pl"><label for="ec-pdf-phone">Numer telefonu *</label><input id="ec-pdf-phone" name="pdf_phone" type="tel" autocomplete="tel" maxlength="40" required placeholder="+48 000 000 000"><label class="ec-pdf-privacy" for="ec-pdf-privacy"><input id="ec-pdf-privacy" type="checkbox" required><span>Potwierdzam zapoznanie się z informacjami o przetwarzaniu danych osobowych. * <a href="https://eniverse.pl/polityka-prywatnosci/" target="_blank" rel="noopener noreferrer">Polityka prywatności</a></span></label><button type="submit" class="ec-pdf-send">Otrzymaj wycenę</button><p class="ec-compact-note">Otrzymanie wyceny nie zobowiązuje do zakupu.</p></form><p id="ec-pdf-status" role="status" aria-live="polite" hidden></p></section>';
         }
         function togglePdfLead(button){
           const panel=q("#ec-pdf-lead");if(!panel)return;
@@ -1736,17 +1736,17 @@
             status.textContent="To podgląd demonstracyjny. W wersji produkcyjnej wycena zostanie wysłana na podany e-mail.";status.hidden=false;return;
           }
           pdfSending=true;button.disabled=true;button.textContent="Wysyłanie…";status.hidden=false;status.textContent="Przygotowujemy wycenę…";
-          const values={client_name:name.value,client_phone:phone.value,client_email:email.value,package_name:current.name,quote_layout:quoteLayoutPayload(),privacy_ack:privacy.checked};
+          const values={client_name:name.value,client_phone:phone.value,client_email:email.value,package_name:current.name,quote_summary:quoteText(),quote_layout:quoteLayoutPayload(),privacy_ack:privacy.checked};
           try{
             const endpoint=new URL("quote-pdf",root.dataset.templatesApi);
             const response=await fetch(endpoint.href,{method:"GET",credentials:"same-origin",cache:"no-store"});
             const capability=response.ok?await response.json():null;
-            if(capability?.separate_pdf_form!==true)throw Error("Wysyłka wycen PDF wymaga aktualizacji wtyczki. Skontaktuj się z agencją.");
+            if(capability?.styled_pdf_form!==true)throw Error("Wysyłka wycen PDF wymaga aktualizacji wtyczki. Skontaktuj się z agencją.");
             await sendToCF7(values,"#eniverse-pdf-form");
             form.hidden=true;status.textContent="Dziękujemy za zainteresowanie! Wycena została przyjęta do wysyłki na adres "+values.client_email+". Sprawdź swoją skrzynkę pocztową.";
             form.reset();
           }catch(error){status.textContent=error.message||"Nie udało się wysłać wyceny. Spróbuj ponownie.";}
-          finally{pdfSending=false;button.disabled=false;button.textContent="Wyślij wycenę PDF";}
+          finally{pdfSending=false;button.disabled=false;button.textContent="Otrzymaj wycenę";}
         });
         let cf7Sending=false;
         function quoteLayoutPayload(){
