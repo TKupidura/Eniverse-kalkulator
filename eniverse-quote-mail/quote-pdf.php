@@ -221,7 +221,7 @@ function eniverse_quote_pdf_filename($m) {
 add_action('rest_api_init',function(){
     register_rest_route('eniverse/v1','/quote-pdf',array(
         array('methods'=>'GET','permission_callback'=>'__return_true','callback'=>function(){
-            $response=new WP_REST_Response(array('lead_pdf'=>true),200);
+            $response=new WP_REST_Response(array('lead_pdf'=>true,'separate_pdf_form'=>true),200);
             $response->header('Cache-Control','no-store');return $response;
         }),
         array('methods'=>'POST','permission_callback'=>'__return_true','callback'=>function(){

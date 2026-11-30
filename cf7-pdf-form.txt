@@ -1,0 +1,7 @@
+[text* client_name maxlength:160 autocomplete:name]
+[tel* client_phone maxlength:40 autocomplete:tel]
+[email* client_email maxlength:254 autocomplete:email]
+[hidden package_name]
+[textarea* quote_layout maxlength:60000]
+[acceptance privacy_ack] Potwierdzam zapoznanie się z informacjami o przetwarzaniu danych osobowych. [/acceptance]
+[submit "Wyślij wycenę PDF"]

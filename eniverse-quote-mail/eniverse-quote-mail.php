@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Eniverse Quote Mail
  * Description: Czytelne wyceny kalkulatora stron WWW w Contact Form 7.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -137,6 +137,21 @@ function eniverse_quote_mail_components($components, $form, $mail = null) {
     $template = $form->prop($name==='eniverse_quote_copy'?'mail_2':$name);
     if (!is_array($template) || empty($template['use_html'])) return $components;
     $template_body = (string)($template['body']??'');
+    $mode=eniverse_quote_form_mode($form);
+    if ($mode==='pdf') {
+        if (!in_array($name,array('mail','mail_2'),true) || empty($GLOBALS['eniverse_quote_pdf_model']) || empty($GLOBALS['eniverse_quote_pdf_file']) || !is_readable($GLOBALS['eniverse_quote_pdf_file'])) return $components;
+        $model=$GLOBALS['eniverse_quote_pdf_model'];
+        // Use the independently editable CF7 templates, not a posted mode or hard-coded subject/body.
+        $meta=array(array('Forma płatności',array('annual'=>'Płatność roczna','monthly'=>'Raty miesięczne','project'=>'Płatność za projekt')[$model['billing']]),array('Wycena',$model['hero']),array('Data wygenerowania',$model['quote_date']),array('Oferta ważna do',$model['valid_until']));
+        $components['body']=str_replace(
+            array('ENIVERSE_PDF_AGENCY_V1','ENIVERSE_PDF_CLIENT_V1','ENIVERSE_PDF_META_V1','ENIVERSE_PDF_VALID_UNTIL_V1'),
+            array('','',$name==='mail'?eniverse_quote_mail_rows($meta):'',eniverse_quote_mail_text($model['valid_until'])),
+            $body
+        );
+        $components['attachments']=array_values(array_unique(array_merge((array)($components['attachments']??array()),array($GLOBALS['eniverse_quote_pdf_file']))));
+        return $components;
+    }
+    if ($mode!=='inquiry') return $components;
     $agency = $name==='mail' && strpos($template_body,'ENIVERSE_QUOTE_AGENCY_V1') !== false;
     $client = in_array($name,array('mail_2','eniverse_quote_copy'),true) && strpos($template_body,'ENIVERSE_QUOTE_CLIENT_V1') !== false;
     if (!$agency && !$client) return $components;
@@ -161,16 +176,7 @@ function eniverse_quote_mail_components($components, $form, $mail = null) {
             if (isset($row[2]) && !is_string($row[2])) return $components;
         }
     }
-    if (($posted['quote_mode']??'')==='pdf' && !empty($GLOBALS['eniverse_quote_pdf_model'])) {
-        $model=$GLOBALS['eniverse_quote_pdf_model'];
-        $components['subject']=$agency?'[NOWY LEAD – PDF] '.sanitize_text_field($model['package']).' | '.sanitize_text_field($posted['client_name']??''):'Twoja indywidualna wycena strony internetowej | Eniverse';
-        if ($agency) {
-            $contact=array(array('Imię i nazwisko',$posted['client_name']??''),array('Telefon',$posted['client_phone']??''),array('E-mail',$posted['client_email']??''),array('Pakiet',$model['package']),array('Forma płatności',array('annual'=>'Płatność roczna','monthly'=>'Raty miesięczne','project'=>'Płatność za projekt')[$model['billing']]),array('Wycena',$model['hero']),array('Data wygenerowania',$model['quote_date']),array('Oferta ważna do',$model['valid_until']));
-            $components['body']='<p>Klient wygenerował indywidualną wycenę PDF za pomocą kalkulatora Eniverse.</p>'.eniverse_quote_mail_rows($contact).'<p>W załączniku znajduje się kopia wyceny PDF przesłanej do klienta.</p>';
-        } else {
-            $components['body']='<p>Dzień dobry,</p><p>Dziękujemy za zainteresowanie naszą ofertą.</p><p>W załączniku przesyłamy indywidualną wycenę strony internetowej, przygotowaną na podstawie wybranych przez Państwa opcji w kalkulatorze Eniverse.</p><p>Oferta jest ważna przez 30 dni od daty jej wygenerowania (do '.eniverse_quote_mail_text($model['valid_until']).').</p><p>W przypadku dodatkowych pytań pozostajemy do Państwa dyspozycji.</p><p>Pozdrawiamy,<br><strong>Zespół Eniverse</strong><br><a href="https://eniverse.pl/">www.eniverse.pl</a></p>';
-        }
-    } else $components['body'] = eniverse_quote_mail_render($model,$posted,$agency);
+    $components['body'] = eniverse_quote_mail_render($model,$posted,$agency);
     if (!empty($GLOBALS['eniverse_quote_pdf_file']) && is_readable($GLOBALS['eniverse_quote_pdf_file'])) {
         $components['attachments'] = array_values(array_unique(array_merge((array)$components['attachments'],array($GLOBALS['eniverse_quote_pdf_file']))));
     }
@@ -179,23 +185,31 @@ function eniverse_quote_mail_components($components, $form, $mail = null) {
 add_filter('wpcf7_mail_components','eniverse_quote_mail_components',20,3);
 
 /* Only the configured Eniverse quote form, and only after CF7 validates it. */
-function eniverse_quote_is_form($form) {
+function eniverse_quote_form_mode($form) {
     $mail=$form->prop('mail');$client=$form->prop('mail_2');
-    return is_array($mail) && !empty($mail['use_html']) && strpos((string)($mail['body']??''),'ENIVERSE_QUOTE_AGENCY_V1')!==false
-        && is_array($client) && !empty($client['active']) && !empty($client['use_html']) && strpos((string)($client['body']??''),'ENIVERSE_QUOTE_CLIENT_V1')!==false;
+    if (!is_array($mail) || empty($mail['use_html']) || !is_array($client) || empty($client['active']) || empty($client['use_html'])) return '';
+    $a=(string)($mail['body']??'');$b=(string)($client['body']??'');
+    $inquiry=strpos($a,'ENIVERSE_QUOTE_AGENCY_V1')!==false && strpos($b,'ENIVERSE_QUOTE_CLIENT_V1')!==false;
+    $pdf=strpos($a,'ENIVERSE_PDF_AGENCY_V1')!==false && strpos($b,'ENIVERSE_PDF_CLIENT_V1')!==false;
+    if ($inquiry && !$pdf && strpos($a,'ENIVERSE_PDF_AGENCY_V1')===false && strpos($b,'ENIVERSE_PDF_CLIENT_V1')===false) return 'inquiry';
+    if ($pdf && !$inquiry && strpos($a,'ENIVERSE_QUOTE_AGENCY_V1')===false && strpos($b,'ENIVERSE_QUOTE_CLIENT_V1')===false) return 'pdf';
+    return '';
 }
+function eniverse_quote_is_form($form) {return eniverse_quote_form_mode($form)==='inquiry';}
 function eniverse_quote_prepare_pdf($form,&$abort,$submission) {
     if ($abort) return;
-    $posted=$submission->get_posted_data();
-    if (!eniverse_quote_is_form($form)) {
-        $mail=$form->prop('mail');
-        if (($posted['quote_mode']??'')==='pdf' && is_array($mail) && strpos((string)($mail['body']??''),'ENIVERSE_QUOTE_AGENCY_V1')!==false) $abort=true;
+    $mode=eniverse_quote_form_mode($form);
+    if ($mode==='') {
+        foreach (array('mail','mail_2') as $key) {
+            $template=$form->prop($key);$body=is_array($template)?(string)($template['body']??''):'';
+            foreach (array('ENIVERSE_QUOTE_AGENCY_V1','ENIVERSE_QUOTE_CLIENT_V1','ENIVERSE_PDF_AGENCY_V1','ENIVERSE_PDF_CLIENT_V1') as $marker)
+                if (strpos($body,$marker)!==false) {$abort=true;return;}
+        }
         return;
     }
+    $posted=$submission->get_posted_data();
     $model=eniverse_quote_pdf_model($posted['quote_layout']??'');
     if (!$model || !function_exists('wpcf7_upload_tmp_dir')) {$abort=true;return;}
-    $mode=$posted['quote_mode']??'inquiry';
-    if (!is_string($mode) || !in_array($mode,array('','inquiry','pdf'),true)) {$abort=true;return;}
     $name=$posted['client_name']??'';$phone=$posted['client_phone']??'';$email=$posted['client_email']??'';
     if (!is_string($name)||!is_string($phone)||!is_string($email)) {$abort=true;return;}
     $name=trim(sanitize_text_field($name));$phone=trim(sanitize_text_field($phone));$email=trim($email);
@@ -224,7 +238,7 @@ add_action('wpcf7_before_send_mail','eniverse_quote_prepare_pdf',20,3);
 function eniverse_quote_extra_recipient($mails,$form) {
     if (!eniverse_quote_is_form($form) || empty($mails['mail_2']) || empty($GLOBALS['eniverse_quote_pdf_file'])) return $mails;
     $submission=WPCF7_Submission::get_instance();if (!$submission) return $mails;
-    $data=$submission->get_posted_data();if (($data['quote_mode']??'')==='pdf') return $mails;
+    $data=$submission->get_posted_data();
     $email=$data['quote_copy_email']??'';
     if (!is_string($email) || !is_email($email) || strcasecmp($email,(string)($data['client_email']??''))===0) return $mails;
     $copy=$mails['mail_2'];$copy['recipient']=$email;

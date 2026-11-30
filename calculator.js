@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-28";
+        root.dataset.calculatorBuild = "20261130-29";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -1736,13 +1736,13 @@
             status.textContent="To podgląd demonstracyjny. W wersji produkcyjnej wycena zostanie wysłana na podany e-mail.";status.hidden=false;return;
           }
           pdfSending=true;button.disabled=true;button.textContent="Wysyłanie…";status.hidden=false;status.textContent="Przygotowujemy wycenę…";
-          const values={client_name:name.value,client_phone:phone.value,client_email:email.value,has_site:"Nie podano",existing_site_url:"",package_name:current.name,quote_summary:quoteText(),quote_layout:quoteLayoutPayload(),privacy_ack:privacy.checked,quote_copy_email:"",quote_mode:"pdf"};
+          const values={client_name:name.value,client_phone:phone.value,client_email:email.value,package_name:current.name,quote_layout:quoteLayoutPayload(),privacy_ack:privacy.checked};
           try{
             const endpoint=new URL("quote-pdf",root.dataset.templatesApi);
             const response=await fetch(endpoint.href,{method:"GET",credentials:"same-origin",cache:"no-store"});
             const capability=response.ok?await response.json():null;
-            if(capability?.lead_pdf!==true)throw Error("Wysyłka wycen PDF wymaga aktualizacji wtyczki. Skontaktuj się z agencją.");
-            await sendToCF7(values);
+            if(capability?.separate_pdf_form!==true)throw Error("Wysyłka wycen PDF wymaga aktualizacji wtyczki. Skontaktuj się z agencją.");
+            await sendToCF7(values,"#eniverse-pdf-form");
             form.hidden=true;status.textContent="Dziękujemy za zainteresowanie! Wycena została przyjęta do wysyłki na adres "+values.client_email+". Sprawdź swoją skrzynkę pocztową.";
             form.reset();
           }catch(error){status.textContent=error.message||"Nie udało się wysłać wyceny. Spróbuj ponownie.";}
@@ -1756,10 +1756,11 @@
           return btoa(binary);
         }
         // Use CF7's native form submission so its validation, spam controls and mail settings remain active.
-        function sendToCF7(values) {
+        function sendToCF7(values,selector="#eniverse-quote-form") {
           return new Promise((resolve,reject)=>{
             if(cf7Sending){reject(new Error("Trwa wysyłka innego formularza. Zaczekaj na jej zakończenie."));return;}
-            const form=document.querySelector("#eniverse-quote-form form.wpcf7-form");
+            const container=document.querySelector(selector);
+            const form=container?.querySelector("form.wpcf7-form");
             if(!form||typeof form.requestSubmit!=="function"||!window.wpcf7){
               reject(new Error("Formularz wysyłkowy jest niedostępny. Skontaktuj się z agencją."));return;
             }
@@ -1769,7 +1770,6 @@
               const input=form.elements.namedItem(id);
               if(id==="quote_layout"&&!input){reject(new Error("Brak pola quote_layout w formularzu CF7."));return;}
               if(id==="quote_copy_email"&&!input&&!value)continue;
-              if(id==="quote_mode"&&!input&&value==="inquiry")continue;
               if(!input||typeof input.value==="undefined"){
                 reject(new Error("Formularz wysyłkowy nie jest poprawnie skonfigurowany."));return;
               }
@@ -1936,7 +1936,7 @@
               client_name:name.value, client_email:email.value,
               client_phone:phone.value, has_site:existing.checked?"Tak":"Nie",
               existing_site_url:existing.checked?site.value:"",
-              quote_summary:quote, package_name:current.name, quote_layout:quoteLayoutPayload(), privacy_ack:privacy.checked, quote_copy_email:copy.disabled?"":copy.value, quote_mode:"inquiry"
+              quote_summary:quote, package_name:current.name, quote_layout:quoteLayoutPayload(), privacy_ack:privacy.checked, quote_copy_email:copy.disabled?"":copy.value
             });
             privacy.checked=false;
             setCopyRecipient(false);
