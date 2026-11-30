@@ -1,19 +1,14 @@
-Temat: Eniverse — zapytanie o pakiet [package_name]
+Temat: Eniverse — nowe zapytanie o stronę | [package_name]
 
+Do: zachowaj dotychczasowy adres agencji.
+Od: zachowaj zweryfikowany adres nadawcy w domenie Eniverse.
 Dodatkowe nagłówki:
 Reply-To: [client_email]
 
-Treść wiadomości:
-DANE KLIENTA
-Imię i nazwisko / firma: [client_name]
-E-mail: [client_email]
-Telefon: [client_phone]
-Posiada stronę/sklep: [has_site]
-Adres: [existing_site_url]
-Pakiet: [package_name]
+Zaznacz: Użyj treści w formacie HTML.
+Treść wiadomości (wklej tylko blok poniżej, bez instrukcji):
 
-PEŁNA WYCENA
-[quote_summary]
-
-Do: skopiuj adres odbiorcy z obecnego formularza Eniverse.
-Od: skopiuj zweryfikowany adres nadawcy z obecnego formularza (nie adres klienta).
+ENIVERSE_QUOTE_AGENCY_V1
+<p><strong>Nowe zapytanie: [package_name]</strong></p>
+<p>Imię i nazwisko / firma: [client_name]<br>E-mail: [client_email]<br>Telefon: [client_phone]<br>Posiada stronę: [has_site]<br>Adres: [existing_site_url]</p>
+<pre style="white-space:pre-wrap">[quote_summary]</pre>
