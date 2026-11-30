@@ -130,7 +130,7 @@ window.ENIVERSE_CENNIK = {
   pakiety: [
     {
       id: "mini",
-      zaliczka: { aktywna: true, tylkoPlatnoscRoczna: true, progKwotowy: 1000, procent: 40 },
+      zaliczka: { aktywna: true, tylkoPlatnoscRoczna: true, progKwotowy: 1000, procent: 50 },
       platnosc: {
         miesiecznie: 69,
         roczniePromocja: 590,
