@@ -23,10 +23,11 @@ function eniverse_quote_pdf_model($encoded) {
     return $m;
 }
 class Eniverse_Quote_PDF {
-    private $pages=array(), $s='', $y=0;
+    private $pages=array(), $s='', $y=0, $date='';
     private $special=array('Ą'=>'Aogonek','ą'=>'aogonek','Ć'=>'Cacute','ć'=>'cacute','Ę'=>'Eogonek','ę'=>'eogonek','Ł'=>'Lslash','ł'=>'lslash','Ń'=>'Nacute','ń'=>'nacute','Ó'=>'Oacute','ó'=>'oacute','Ś'=>'Sacute','ś'=>'sacute','Ź'=>'Zacute','ź'=>'zacute','Ż'=>'Zdotaccent','ż'=>'zdotaccent','–'=>'endash','—'=>'emdash','×'=>'multiply','„'=>'quotedblbase','”'=>'quotedblright','“'=>'quotedblleft','’'=>'quoteright','…'=>'ellipsis','•'=>'bullet','é'=>'eacute','ü'=>'udieresis','ö'=>'odieresis','ä'=>'adieresis','ß'=>'germandbls','á'=>'aacute','č'=>'ccaron','ř'=>'rcaron','š'=>'scaron','ž'=>'zcaron');
     private $codes=array(), $unicode=array();
-    public function __construct() {
+    public function __construct($date='') {
+        $this->date=is_string($date)&&preg_match('/^\d{2}\.\d{2}\.\d{4}$/D',$date)?$date:'';
         $i=128;
         foreach ($this->special as $ch=>$glyph) { $this->codes[$ch]=$i; $this->unicode[$i]=$ch; $i++; }
         $this->page();
@@ -76,6 +77,7 @@ class Eniverse_Quote_PDF {
         $this->s='';$this->y=85;
         $this->txt(40,39,'eniverse',22,true);$this->txt(40+$this->width('eniverse',22,true),39,'.',22,true,'0.867 0.024 0.161');
         $this->txt(555-$this->width('WYCENA PROJEKTU',10,true),36,'WYCENA PROJEKTU',10,true);
+        if ($this->date!=='') $this->txt(555-$this->width($this->date,9),46,$this->date,9,false,'0.30 0.35 0.39');
         $this->rect(40,52,515,2.4,'0.867 0.024 0.161');
     }
     private function room($h) {if ($this->y+$h>790) $this->page();}
@@ -185,7 +187,7 @@ class Eniverse_Quote_PDF {
     }
 }
 function eniverse_quote_pdf_generate($m) {
-    $p=new Eniverse_Quote_PDF();$p->hero($m);
+    $p=new Eniverse_Quote_PDF($m['quote_date']??'');$p->hero($m);
     $p->title('01. Wybrana konfiguracja');$p->configGrid($m['config']);
     $p->title('02. Szczegółowa wycena');$p->rows($m['project']);
     if ($m['cyc']) {$p->serviceSection();$p->title('03. Wybrane usługi');$p->rows($m['cyc']);$p->paragraph('Usługi rozliczane od uruchomienia strony.');}
