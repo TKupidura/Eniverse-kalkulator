@@ -1,5 +1,6 @@
 [text* client_name]
 [email* client_email]
+[email quote_copy_email maxlength:254]
 [tel client_phone]
 [hidden has_site]
 [hidden existing_site_url]

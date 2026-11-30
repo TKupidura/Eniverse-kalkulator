@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-22";
+        root.dataset.calculatorBuild = "20261130-23";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -1228,7 +1228,7 @@
           holder.classList.add("ec-compact-summary");
           holder.innerHTML='<header class="ec-compact-head"><span>TWÓJ WYBRANY PAKIET</span><h3>'+escapeTemplateText(p.name)+'</h3><p>'+escapeTemplateText(p.structure)+'</p></header>'+templateRow+
             compactDetails("ec-summary-scope","Wybrana konfiguracja",configRows,opened("ec-summary-scope"))+link+project+services+compactPayments(a,b)+
-            '<p class="ec-compact-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p>';
+            '<p class="ec-compact-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p><button type="button" class="ec-compact-pdf" id="ec-download-pdf">Pobierz wycenę PDF ↓</button><p class="ec-compact-note" id="ec-pdf-status" role="status" aria-live="polite">Zapisz pełną wycenę bez wysyłania formularza.</p>';
         }
         let wizardStep = 0;
         let directSummaryMode = false;
@@ -1368,6 +1368,8 @@
         // Galeria Abonament w podsumowaniu jest częścią trybu wyboru pakietu.
         // Nie przełączamy kroków po wybraniu szablonu z tej galerii.
         q("#ec-summary").addEventListener("click",event=>{
+          const download=event.target.closest("#ec-download-pdf");
+          if(download){downloadQuotePDF(download);return;}
           const configure=event.target.closest("#ec-direct-summary-configure");
           if(configure && directSummaryMode){
             directSummaryMode=false;
@@ -1394,6 +1396,8 @@
           if (!target) return;
           current = target;
           q("#ec-privacy-ack").checked=false;
+          quoteDate="";
+          setCopyRecipient(false);
           opener = button || null;
           directSummaryMode=!!baseChoice;
           if (baseChoice) {
@@ -1683,8 +1687,28 @@
             ...(m.cyc.length?["","USŁUGI OD URUCHOMIENIA",...rows(m.cyc)]:[]),"","HARMONOGRAM PŁATNOŚCI",...rows(m.payments),m.depositNote,
             "","W CENIE PAKIETU",...m.included.map(x=>"• "+x),"Wszystkie ceny netto. Należy doliczyć 23% VAT."].filter(x=>x!==undefined).join("\n");
         }
+        async function downloadQuotePDF(button){
+          if(button.disabled)return;
+          const original=button.textContent,status=q("#ec-pdf-status");
+          button.disabled=true;button.textContent="Generowanie PDF…";
+          try{
+            const endpoint=new URL("quote-pdf",root.dataset.templatesApi);
+            const res=await fetch(endpoint.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({quote_layout:quoteLayoutPayload()}),credentials:"omit",cache:"no-store"});
+            if(!res.ok)throw Error("PDF");
+            const data=await res.json();
+            if(typeof data.pdf!=="string"||!data.pdf.startsWith("JVBERi0")||data.pdf.length>5000000)throw Error("PDF");
+            const blob=new Blob([Uint8Array.from(atob(data.pdf),c=>c.charCodeAt(0))],{type:"application/pdf"});
+            const url=URL.createObjectURL(blob),link=document.createElement("a");
+            link.href=url;link.download=String(data.filename||"Eniverse-Wycena.pdf").replace(/[^a-zA-Z0-9._-]/g,"-");
+            document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+            if(status)status.textContent="Wycena została przygotowana do pobrania.";
+          }catch(e){if(status)status.textContent="Nie udało się wygenerować PDF. Spróbuj ponownie.";}
+          finally{button.disabled=false;button.textContent=original;}
+        }
+        let quoteDate="";
         function quoteLayoutPayload(){
-          const bytes=new TextEncoder().encode(JSON.stringify(quoteModel()));
+          if(!quoteDate)quoteDate=new Intl.DateTimeFormat("pl-PL",{timeZone:"Europe/Warsaw",day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date());
+          const bytes=new TextEncoder().encode(JSON.stringify({...quoteModel(),quote_date:quoteDate}));
           let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
           return btoa(binary);
         }
@@ -1699,7 +1723,8 @@
             if(!wrapper){reject(new Error("Nie znaleziono formularza Contact Form 7."));return;}
             for(const [id,value] of Object.entries(values)){
               const input=form.elements.namedItem(id);
-              if(id==="quote_layout"&&!input)continue; // starszy formularz: zachowaj wysyłkę tekstową
+              if(id==="quote_layout"&&!input){reject(new Error("Brak pola quote_layout w formularzu CF7."));return;}
+              if(id==="quote_copy_email"&&!input&&!value)continue;
               if(!input||typeof input.value==="undefined"){
                 reject(new Error("Formularz wysyłkowy nie jest poprawnie skonfigurowany."));return;
               }
@@ -1742,6 +1767,17 @@
           q("#ec-form-demo").textContent="Dane wykorzystamy do obsługi Twojego zapytania i kontaktu w sprawie wyceny.";
           q("#ec-send-result details").hidden=true;
         }
+        function setCopyRecipient(active){
+          const toggle=q("#ec-copy-toggle"),wrap=q("#ec-copy-wrap"),field=q("#ec-copy-email");
+          toggle.setAttribute("aria-expanded",String(active));wrap.hidden=!active;
+          toggle.textContent=active?"− Usuń dodatkowego odbiorcę":"+ Dodaj dodatkowego odbiorcę";
+          field.disabled=!active;
+          if(!active){field.value="";field.setCustomValidity("");field.removeAttribute("aria-invalid");}
+        }
+        q("#ec-copy-toggle").addEventListener("click",()=>{
+          const active=q("#ec-copy-toggle").getAttribute("aria-expanded")!=="true";
+          setCopyRecipient(active);if(active)q("#ec-copy-email").focus();
+        });
         q("#ec-lead-form").addEventListener("submit", async (event) => {
           event.preventDefault();
           if (q("#ec-lead-form button[type=submit]").disabled) return;
@@ -1769,7 +1805,10 @@
             phone = q("#ec-client-phone"),
             existing = q("#ec-existing-check"),
             site = q("#ec-existing-url"),
-            privacy = q("#ec-privacy-ack");
+            privacy = q("#ec-privacy-ack"),
+            copy = q("#ec-copy-email");
+          copy.value=copy.value.trim();
+          copy.setCustomValidity(!copy.disabled&&copy.value&&copy.value.toLowerCase()===email.value.trim().toLowerCase()?"Podaj inny adres e-mail.":"");
           if(!privacy.checked){
             privacy.setAttribute("aria-invalid","true");
             q("#ec-form-error").textContent="Potwierdź zapoznanie się z polityką prywatności.";
@@ -1797,7 +1836,7 @@
               ? "Podaj poprawny numer telefonu lub pozostaw to pole puste."
               : "",
           );
-          const fields = existing.checked ? [name,email,phone,site] : [name,email,phone],
+          const fields = [...(existing.checked ? [name,email,phone,site] : [name,email,phone]),...(!copy.disabled?[copy]:[])],
             invalid = fields.filter((e) => !e.checkValidity());
           fields.forEach((e) => {
             if (!e.checkValidity()) e.setAttribute("aria-invalid", "true");
@@ -1824,6 +1863,7 @@
             "DANE KONTAKTOWE",
             "Imię i nazwisko / Firma: " + name.value,
             "E-mail: " + email.value,
+            "Dodatkowy odbiorca: " + (copy.disabled?"Nie podano":copy.value||"Nie podano"),
             "Telefon: " + (phone.value || "Nie podano"),
             "Czy posiada stronę/sklep: " + (existing.checked ? "Tak" : "Nie"),
             "Link: " + (existing.checked ? site.value : "Nie dotyczy"),
@@ -1849,9 +1889,10 @@
               client_name:name.value, client_email:email.value,
               client_phone:phone.value, has_site:existing.checked?"Tak":"Nie",
               existing_site_url:existing.checked?site.value:"",
-              quote_summary:quote, package_name:current.name, quote_layout:quoteLayoutPayload(), privacy_ack:privacy.checked
+              quote_summary:quote, package_name:current.name, quote_layout:quoteLayoutPayload(), privacy_ack:privacy.checked, quote_copy_email:copy.disabled?"":copy.value
             });
             privacy.checked=false;
+            setCopyRecipient(false);
             q("#ec-send-status").textContent="Dziękujemy. Zapytanie zostało przyjęte.";
             q("#ec-send-result").hidden=false;
           } catch(error) {

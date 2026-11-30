@@ -1,3 +1,5 @@
+> **Aktualne wydanie 20261130-23:** najpierw użyj `WDROZENIE-20261130-23.md` (PDF i dodatkowy odbiorca), następnie `WDROZENIE-20261130-22.md` (podsumowanie i prywatność). Do Elementora używaj `index-production.html`.
+
 > **Aktualizacja 20261130-21:** użyj najpierw instrukcji `WDROZENIE-20261130-21.md` (nowe płatności i wiadomości HTML). Poniższe informacje są historyczne w zakresie treści maili i zasad zaliczki.
 
 # Eniverse — wspólny kalkulator i wdrożenie Elementor + Contact Form 7 (25.11.2026)
