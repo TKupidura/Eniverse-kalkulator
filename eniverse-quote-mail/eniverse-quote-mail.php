@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Eniverse Quote Mail
  * Description: Czytelne wyceny kalkulatora stron WWW w Contact Form 7.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -19,12 +19,12 @@ function eniverse_quote_mail_rows($rows, $mode = 'config') {
         $summary = $row[0] === 'Suma dodatków';
         $promo = $mode === 'price' && isset($row[2]) && strpos($row[2], 'Cena promocyjna; regularna ') === 0;
         $style = $total ? 'background-color:#f0f2f4;' : 'border-bottom:1px solid #e6e9ec;';
-        $label = $total || ($mode === 'price' && !$summary) ? 'font-weight:bold;color:#101112;' : 'font-weight:normal;color:#59636d;';
+        $label = $total ? 'font-weight:bold;color:#101112;' : ($mode === 'price' && !$summary ? 'font-weight:normal;color:#101112;' : 'font-weight:normal;color:#59636d;');
         $size = $total ? 'font-size:20px;' : 'font-size:14px;';
         $out .= '<tr><td valign="middle" width="55%" style="padding:'.($total?'15px':'10px').' 10px;'.$style.$label.'">'.eniverse_quote_mail_text($row[0]).'</td>';
         $out .= '<td align="right" valign="middle" style="padding:'.($total?'15px':'10px').' 10px;'.$style.'">';
         if ($promo) $out .= '<span style="color:#59636d;font-size:13px;text-decoration:line-through">'.eniverse_quote_mail_text(substr($row[2],strlen('Cena promocyjna; regularna '))).'</span><br>';
-        $out .= '<strong style="'.$size.'color:'.($promo?'#DD0629':'#101112').';font-weight:bold">'.eniverse_quote_mail_text($row[1]).'</strong>';
+        $out .= '<strong style="'.$size.'color:'.(($promo || $total || $summary)?'#DD0629':'#101112').';font-weight:bold">'.eniverse_quote_mail_text($row[1]).'</strong>';
         if (!empty($row[2])) $out .= '<br><span style="font-size:12px;color:#59636d;font-weight:normal">'.($promo?'Cena promocyjna':eniverse_quote_mail_text($row[2])).'</span>';
         $out .= '</td></tr>';
     }
@@ -37,7 +37,7 @@ function eniverse_quote_mail_payment_block($title, $rows, $accent = false) {
     foreach ($rows as $row) {
         $total = isset($row[3]) && $row[3] === 'total';
         if ($total) {
-            $out .= '<tr><td colspan="2" style="padding:12px 0 0;border-top:1px solid #dce1e5"><div style="font-size:14px;font-weight:bold;color:#101112">'.eniverse_quote_mail_text($row[0]).'</div><div style="font-size:26px;line-height:1.3;font-weight:bold;color:'.($accent?'#DD0629':'#101112').'">'.eniverse_quote_mail_text($row[1]).'</div></td></tr>';
+            $out .= '<tr><td colspan="2" style="padding:12px 0 0;border-top:1px solid #dce1e5"><div style="font-size:14px;font-weight:normal;color:#101112">'.eniverse_quote_mail_text($row[0]).'</div><div style="font-size:26px;line-height:1.3;font-weight:bold;color:'.($accent?'#DD0629':'#101112').'">'.eniverse_quote_mail_text($row[1]).'</div></td></tr>';
         } else {
             $out .= '<tr><td valign="top" style="padding:6px 12px 6px 0;color:#59636d;font-weight:normal">'.eniverse_quote_mail_text($row[0]).'</td><td align="right" valign="top" style="padding:6px 0;color:#101112;font-weight:bold">'.eniverse_quote_mail_text($row[1]).'</td></tr>';
         }
@@ -64,7 +64,7 @@ function eniverse_quote_mail_cards($rows) {
     foreach (array_chunk(array_slice($rows,0,20), 2) as $pair) {
         $out .= '<tr>';
         foreach ($pair as $row) {
-            $out .= '<td width="50%" valign="top" style="background-color:#f5f6f7;padding:14px"><div style="font-size:12px;color:#59636d">'.eniverse_quote_mail_text($row[0]).'</div><div style="font-size:21px;font-weight:bold;color:'.($row[0]==='Zaliczka'?'#DD0629':'#101112').'">'.eniverse_quote_mail_text($row[1]).'</div></td>';
+            $out .= '<td width="50%" valign="top" style="background-color:#f5f6f7;padding:14px"><div style="font-size:12px;color:#59636d">'.eniverse_quote_mail_text($row[0]).'</div><div style="font-size:21px;font-weight:bold;color:'.($row[0]==='Pakiet'||$row[0]==='Okres umowy'?'#101112':'#DD0629').'">'.eniverse_quote_mail_text($row[1]).'</div></td>';
         }
         if (count($pair)===1) $out .= '<td width="50%"></td>';
         $out .= '</tr>';
@@ -85,7 +85,7 @@ function eniverse_quote_mail_list($items) {
 function eniverse_quote_mail_render($model, $posted, $agency) {
     $package = eniverse_quote_mail_text($model['package']);
     $subscription = !empty($model['subscription']);
-    $body = '<div style="background-color:#f5f6f7;padding:12px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;margin:0 auto;background-color:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#101112;font-size:15px;line-height:1.55"><tr><td style="padding:24px">';
+    $body = '<div style="background-color:#f5f6f7;padding:12px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:800px;margin:0 auto;background-color:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#101112;font-size:15px;line-height:1.55"><tr><td style="padding:24px">';
     $body .= '<div style="font-size:28px;font-weight:bold;letter-spacing:-1px">eniverse<span style="color:#DD0629">.</span></div><div style="border-top:3px solid #DD0629;margin:12px 0 22px"></div>';
     $body .= '<div style="color:#DD0629;font-size:11px;font-weight:bold;letter-spacing:1px">'.($agency?'NOWE ZAPYTANIE':'TWOJA INDYWIDUALNA KONFIGURACJA').'</div>';
     $heading = $agency ? 'Zapytanie o stronę internetową' : ($subscription && $model['billing']==='monthly' ? 'Twoja strona internetowa bez dużej inwestycji na start.' : ($subscription?'Twoja strona internetowa w atrakcyjnej cenie.':'Twój projekt zaczyna się tutaj.'));
