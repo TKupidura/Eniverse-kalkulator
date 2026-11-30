@@ -3134,3 +3134,10 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
 
 :is(#eni-calc,#eni-calc-portal) #ec-summary #ec-pdf-lead #ec-pdf-status{margin:8px 0 0;text-align:center;}
 :is(#eni-calc,#eni-calc-portal) #ec-summary #ec-pdf-lead #ec-pdf-intro[hidden]~#ec-pdf-status{margin:0;}
+
+/* 20261130-32: allow more space for the opened PDF lead on small screens. */
+@media(max-width:760px){
+ :is(#eni-calc,#eni-calc-portal) #ec-summary.ec-compact-summary:not([hidden]):has(#ec-download-pdf[aria-expanded="true"]){max-height:min(65dvh,520px);}
+ :is(#eni-calc,#eni-calc-portal) #ec-summary #ec-pdf-lead .ec-pdf-lead-inner{padding:12px;}
+ :is(#eni-calc,#eni-calc-portal) #ec-summary #ec-pdf-form{gap:6px;}
+}
