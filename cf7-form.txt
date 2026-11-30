@@ -6,4 +6,5 @@
 [hidden package_name]
 [textarea* quote_summary maxlength:30000]
 [textarea quote_layout maxlength:60000]
+[acceptance privacy_ack] Potwierdzam zapoznanie się z informacjami o przetwarzaniu danych osobowych. [/acceptance]
 [submit "Wyślij zapytanie"]
