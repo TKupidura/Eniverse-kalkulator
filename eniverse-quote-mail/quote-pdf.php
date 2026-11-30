@@ -164,7 +164,7 @@ class Eniverse_Quote_PDF {
     }
     public function configSection($title,$rows) {
         $first=array_slice($rows,0,2);list(,$h)=$this->configPair($first);
-        $this->title($title,min(60,$h));$this->configGrid($rows);
+        $this->title($title,$h<=500?$h:35);$this->configGrid($rows);
     }
     private function columnPair($pair) {
         $cells=array();$h=0;
@@ -191,8 +191,9 @@ class Eniverse_Quote_PDF {
         $this->title($title,$height<=650?$height:min(55,$height));$this->columns($items);
     }
     public function stage($label,$rows=array()) {
-        $h=$rows?$this->rowHeight($rows[0]):24;
-        $this->room(28+min(70,$h));
+        $h=$this->stageHeight($rows);
+        $first=$this->firstRowsHeight($rows);
+        $this->room($h<=702?$h:29+$first);
         $this->y+=7;$this->rect(40,$this->y,515,22,'0.95 0.96 0.97');
         $this->txt(49,$this->y+15,$label,9.5,true,'0.30 0.35 0.39');$this->y+=22;
     }
@@ -205,8 +206,31 @@ class Eniverse_Quote_PDF {
         return array($total,$size,$left,$right,$note,$leading,$h);
     }
     private function rowHeight($r) {return $this->rowParts($r)[6];}
+    private function firstRowsHeight($rows) {
+        $rows=array_values($rows);
+        if (!$rows) return 24;
+        $h=$this->rowHeight($rows[0]);
+        if (isset($rows[1]) && ($rows[1][3]??'')==='total') $h+=$this->rowHeight($rows[1]);
+        return $h<=500?$h:35;
+    }
+    private function stageHeight($rows) {
+        $h=34;
+        foreach ($rows as $r) $h+=$this->rowHeight($r);
+        return $h;
+    }
+    public function paymentsSection($stages,$note) {
+        $noteHeight=$note!==''?count($this->wrap($note,10,510))*15+5:0;
+        $height=$noteHeight;$first=0;
+        foreach ($stages as $rows) if ($rows) {
+            $height+=$this->stageHeight($rows);
+            if (!$first) $first=29+$this->firstRowsHeight($rows);
+        }
+        $this->title('Harmonogram płatności',$height<=668?$height:min(668,$noteHeight+$first));
+        if ($note!=='') $this->paragraph($note);
+        foreach ($stages as $title=>$rows) if ($rows) {$this->stage($title,$rows);$this->rows($rows);}
+    }
     public function priceSection($title,$rows) {
-        $keep=$rows?min(70,$this->rowHeight($rows[0])):20;
+        $keep=$this->firstRowsHeight($rows);
         $this->title($title,$keep);$this->rows($rows);
     }
     public function rows($rows) {
@@ -280,15 +304,13 @@ function eniverse_quote_pdf_generate($m) {
     $p->configSection('01. Wybrana konfiguracja',$m['config']);
     $p->priceSection('02. Szczegółowa wycena',$m['project']);
     if ($m['cyc']) {$p->priceSection('03. Wybrane usługi',$m['cyc']);$p->paragraph('Usługi rozliczane od uruchomienia strony.');}
-    $p->title('Harmonogram płatności',65);
-    if ($m['depositNote']!=='') $p->paragraph($m['depositNote']);
-    $stages=array('ROZPOCZĘCIE PROJEKTU'=>array(),'URUCHOMIENIE STRONY'=>array(),'KOLEJNE PŁATNOŚCI'=>array());
+     $stages=array('ROZPOCZĘCIE PROJEKTU'=>array(),'URUCHOMIENIE STRONY'=>array(),'KOLEJNE PŁATNOŚCI'=>array());
     foreach ($m['payments'] as $r) {
         $label=$r[0];
         $key=strpos($label,'Rozpoczęcie projektu')===0?'ROZPOCZĘCIE PROJEKTU':((strpos($label,'Kolejne ')===0||strpos($label,'Płatność za pakiet — okres ')===0||strpos($label,'Łączna opłata miesięczna podczas')===0)?'KOLEJNE PŁATNOŚCI':'URUCHOMIENIE STRONY');
         $stages[$key][]=$r;
     }
-    foreach ($stages as $title=>$rows) if ($rows) {$p->stage($title,$rows);$p->rows($rows);}
+    $p->paymentsSection($stages,$m['depositNote']);
     $p->scopeSection('Zakres w cenie pakietu',$m['included']);
     $p->notes(array('Wszystkie ceny są kwotami netto. Należy doliczyć 23% VAT.','Niniejsza oferta jest ważna przez 30 dni od daty jej wygenerowania.','Dokument stanowi wstępną wycenę i nie jest zobowiązaniem do zakupu.'));
     return $p->finish();
