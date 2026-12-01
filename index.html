@@ -36,7 +36,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 /* Dedykowany formularz Contact Form 7. */
 body:not(.elementor-editor-active) :is(#eniverse-quote-form,#eniverse-pdf-form) { position:absolute!important; width:1px!important; height:1px!important; overflow:hidden!important; clip-path:inset(50%); pointer-events:none; }
 </style>
-<link rel="stylesheet" href="calculator.css?v=20261201-33">
+<link rel="stylesheet" href="calculator.css?v=20261201-34">
 
 <!-- Style wyłącznie boxów i sekcji ofertowej -->
 <style id="eniverse-boxy-pakietow">
@@ -2097,7 +2097,7 @@ body:not(.elementor-editor-active) :is(#eniverse-quote-form,#eniverse-pdf-form) 
 
     <!-- WIDOK CENNIKA I KONFIGURATORY -->
     <style id="ec-pdf-controls-style">
-/* 20261201-33: dedicated controls, independent of theme button styles. */
+/* 20261201-34: dedicated controls, independent of theme button styles. */
 :is(#eni-calc,#eni-calc-portal) #ec-summary button#ec-download-pdf,:is(#eni-calc,#eni-calc-portal) #ec-lead-form button#ec-copy-toggle{
 appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box!important;
 font-family:inherit!important;font-size:13px!important;font-weight:600!important;line-height:1.4!important;
@@ -2116,7 +2116,51 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
 :is(#eni-calc,#eni-calc-portal) #ec-summary button#ec-download-pdf::before,:is(#eni-calc,#eni-calc-portal) #ec-summary button#ec-download-pdf::after,:is(#eni-calc,#eni-calc-portal) #ec-lead-form button#ec-copy-toggle::before,:is(#eni-calc,#eni-calc-portal) #ec-lead-form button#ec-copy-toggle::after{content:none!important;display:none!important;}
 :is(#eni-calc,#eni-calc-portal) #ec-summary button#ec-download-pdf:focus-visible,:is(#eni-calc,#eni-calc-portal) #ec-lead-form button#ec-copy-toggle:focus-visible{outline:2px solid #DD0629!important;outline-offset:3px!important;}
 </style>
-    <div id="eni-calc" data-build="20261201-33" data-mode="demo" data-templates-api="https://eniverse.pl/wp-json/eniverse/v1/templates">
+<style id="ec-language-controls-style">
+/* 20261201-34: scoped language cards, resistant to Elementor theme rules. */
+:is(#eni-calc,#eni-calc-portal) #ec-language-section{min-width:0;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-box{display:block!important;box-sizing:border-box!important;min-width:0;padding:0!important;border:0!important;background:transparent!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-switch-label{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;padding:12px 14px!important;margin:0!important;min-height:60px!important;width:100%!important;box-sizing:border-box!important;border:1px solid #dfe4e9!important;border-radius:6px!important;background:#fff!important;cursor:pointer;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-switch-label:has(input:checked){border-color:#e6a0a1!important;background:#fffafa!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-label-text{display:flex!important;flex-direction:column!important;gap:4px!important;flex:1 1 auto!important;min-width:0;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-label-text strong{display:block!important;font-size:14px!important;font-weight:600!important;line-height:1.35!important;color:#101112!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-label-text small{display:block!important;font-size:12px!important;font-weight:400!important;line-height:1.4!important;color:#687684!important;margin:0!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-switch-label .ec-toggle-track{flex:0 0 45px!important;width:45px!important;height:25px!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section #ec-language-panel[hidden]{display:none!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section #ec-language-panel:not([hidden]){display:block!important;margin-top:12px!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;margin:0 0 10px!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:10px!important;min-width:0!important;box-sizing:border-box!important;border:1px solid #dfe4e9!important;border-radius:6px!important;background:#fff!important;padding:12px 14px!important;margin:0!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row-head{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:4px 12px!important;font-size:13px!important;line-height:1.4!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row-head strong{font-weight:600!important;color:#101112!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row-head span{font-size:12px!important;font-weight:600!important;color:#DD0629!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row-controls{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section select.ec-language-select{display:block!important;flex:1 1 0%!important;width:0!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important;height:42px!important;min-height:42px!important;border:1px solid #d4d9de!important;border-radius:4px!important;background-color:#fff!important;color:#101112!important;font-family:inherit!important;font-size:13px!important;font-weight:400!important;line-height:1.4!important;padding:8px 10px!important;margin:0!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button.ec-language-remove{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;flex:0 0 auto!important;box-sizing:border-box!important;min-width:0!important;width:auto!important;min-height:42px!important;height:42px!important;padding:8px 11px!important;margin:0!important;border:1px solid #d4d9de!important;border-radius:4px!important;background:#fff!important;color:#59636d!important;font-family:inherit!important;font-size:12px!important;font-weight:500!important;line-height:1.3!important;letter-spacing:normal!important;text-transform:none!important;box-shadow:none!important;cursor:pointer!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button.ec-language-remove:hover{border-color:#DD0629!important;color:#DD0629!important;background:#fff8f8!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button.ec-language-remove svg{display:block!important;width:15px!important;height:15px!important;flex:0 0 15px!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-price{display:flex!important;justify-content:space-between!important;align-items:center!important;flex-wrap:wrap!important;gap:4px 10px!important;border-top:1px solid #e6e9ec!important;padding-top:9px!important;text-align:left!important;font-size:13px!important;line-height:1.4!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-price span{color:#5f6973!important;font-weight:400!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-price strong{color:#101112!important;font-weight:600!important;white-space:nowrap;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button#ec-add-language{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;min-width:0!important;min-height:40px!important;padding:9px 14px!important;margin:0!important;border:1px dashed #d4d9de!important;border-radius:4px!important;background:#fff!important;color:#DD0629!important;font-family:inherit!important;font-size:13px!important;font-weight:600!important;line-height:1.4!important;text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important;cursor:pointer!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button#ec-add-language:hover:not(:disabled){border-color:#DD0629!important;background:#fff8f8!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button#ec-add-language:disabled{opacity:.5!important;cursor:not-allowed!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button.ec-language-remove::before{content:none!important;display:none!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button.ec-language-remove::after{content:none!important;display:none!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button#ec-add-language::before{content:none!important;display:none!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button#ec-add-language::after{content:none!important;display:none!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section :is(button.ec-language-remove,button#ec-add-language,select.ec-language-select):focus-visible{outline:2px solid #DD0629!important;outline-offset:2px!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total-box{display:block!important;background:#f2f4f5!important;border:1px solid #e2e6eb!important;border-radius:6px!important;padding:12px 14px!important;margin:12px 0 0!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap!important;gap:5px 12px!important;padding:0 0 9px!important;margin:0 0 8px!important;border:0!important;border-bottom:1px solid #dce1e6!important;background:transparent!important;font-size:13px!important;color:#101112!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section #ec-language-total{font-size:17px!important;color:#DD0629!important;font-weight:700!important;white-space:nowrap;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section #ec-language-basis{font-size:12px!important;color:#5f6973!important;line-height:1.45!important;margin:0 0 5px!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total-box .ec-note{font-size:11px!important;color:#687684!important;line-height:1.45!important;margin:0!important;}
+@media(max-width:480px){
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row,:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total-box{padding:10px 12px!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section button.ec-language-remove{padding:8px!important;}
+:is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row-head span{font-size:11px!important;}
+}
+</style>
+    <div id="eni-calc" data-build="20261201-34" data-mode="demo" data-templates-api="https://eniverse.pl/wp-json/eniverse/v1/templates">
       <div class="ec-page ec-preview-page" id="ec-demo-page">
         <section id="ec-catalog" aria-label="Cennik Eniverse — podgląd">
           <div class="ec-preview-heading">
@@ -2785,17 +2829,17 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
     window.ENIVERSE_CENNIK = undefined;
     var requestId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     root.dataset.pricingRequest = requestId;
-    loadScript(base + "pricing.js?v=20261201-33-" + encodeURIComponent(requestId), function () {
+    loadScript(base + "pricing.js?v=20261201-34-" + encodeURIComponent(requestId), function () {
       if (!window.ENIVERSE_CENNIK || !Array.isArray(window.ENIVERSE_CENNIK.pakiety)) {
         fail("pricing.js nie zawiera poprawnego obiektu ENIVERSE_CENNIK.");
         return;
       }
       root.dataset.pricingStatus = "loaded";
-      loadScript(base + "calculator.js?v=20261201-33-" + encodeURIComponent(requestId), function () {
+      loadScript(base + "calculator.js?v=20261201-34-" + encodeURIComponent(requestId), function () {
         if (!root.dataset.eniInitialized) fail("calculator.js nie uruchomił konfiguratora.");
-        else if (root.dataset.calculatorBuild !== "20261201-33") {
+        else if (root.dataset.calculatorBuild !== "20261201-34") {
           root.dataset.pricingStatus = "stale-calculator";
-          console.error("Eniverse: wczytano starszy calculator.js. Oczekiwano 20261201-33, otrzymano:", root.dataset.calculatorBuild);
+          console.error("Eniverse: wczytano starszy calculator.js. Oczekiwano 20261201-34, otrzymano:", root.dataset.calculatorBuild);
         }
       }, function () { fail("Nie udało się pobrać calculator.js."); });
     }, function () { fail("Nie udało się pobrać pricing.js."); });

@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261201-33";
+        root.dataset.calculatorBuild = "20261201-34";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -922,6 +922,7 @@
             })
             .join("");
         }
+        const languageMoney=n=>new Intl.NumberFormat("pl-PL",{useGrouping:"always",minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2}).format(n)+" zł netto";
         function renderLanguages() {
           const s=states[current.id],selected=s.languages||[],active=languageConfig.aktywne&&selected.length>0;
           q("#ec-language-enabled").checked=active;
@@ -929,11 +930,11 @@
           q("#ec-language-rows").innerHTML=selected.map((language,index)=>{
             const options=languageChoices.filter(name=>name===language||!selected.includes(name)).map(name=>'<option value="'+escapeTemplateText(name)+'"'+(name===language?' selected':'')+'>'+escapeTemplateText(name)+'</option>').join("");
             const amount=languageCost(current,s.billing,index);
-            return '<div class="ec-language-row" data-language-index="'+index+'"><div class="ec-language-row-head"><strong>Język dodatkowy '+(index+1)+'</strong><span>+'+languagePercent(index)+'%</span></div><div class="ec-language-row-controls"><select class="ec-language-select ec-language-choice" aria-label="Wybierz język numer '+(index+1)+'">'+options+'</select><button type="button" class="ec-language-remove" data-language-remove="'+index+'" aria-label="Usuń język '+escapeTemplateText(language)+'">×</button></div><div class="ec-language-price">+'+money(amount)+'</div></div>';
+            return '<div class="ec-language-row" data-language-index="'+index+'"><div class="ec-language-row-head"><strong>Język dodatkowy '+(index+1)+'</strong><span>+'+languagePercent(index)+'% ceny pakietu</span></div><div class="ec-language-row-controls"><select class="ec-language-select ec-language-choice" aria-label="Wybierz język numer '+(index+1)+'">'+options+'</select><button type="button" class="ec-language-remove ec-interactive" data-language-remove="'+index+'" aria-label="Usuń język '+escapeTemplateText(language)+'"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg><span>Usuń</span></button></div><div class="ec-language-price"><span>Koszt tego języka</span><strong>+'+languageMoney(amount)+'</strong></div></div>';
           }).join("");
           q("#ec-add-language").disabled=selected.length>=languageChoices.length;
           q("#ec-add-language").textContent=selected.length>=languageChoices.length?"Dodano wszystkie dostępne języki":"+ Dodaj kolejny język";
-          q("#ec-language-total").textContent=money(roundMoney(languageItems(current,s).reduce((sum,x)=>sum+x.amount,0)));
+          q("#ec-language-total").textContent=languageMoney(roundMoney(languageItems(current,s).reduce((sum,x)=>sum+x.amount,0)));
           q("#ec-language-basis").textContent=current.recurring?"Podstawa naliczania: cena pakietu za "+contractPeriod+" ("+money(contractBase(s.billing))+"). "+(s.billing==="monthly"?"Koszt języków rozkładamy na raty.":""):"Podstawa naliczania: cena pakietu ("+money(current.price)+").";
         }
         function fill() {
@@ -1306,11 +1307,11 @@
           lang.id="ec-language-section";
           lang.innerHTML =
             '<h3>Języki</h3><p class="ec-muted">Rozszerz swoją stronę o dodatkowe wersje językowe.</p>'+
-            '<div class="ec-language-box"><label class="ec-language-switch-label ec-interactive"><input type="checkbox" role="switch" class="ec-language-toggle" id="ec-language-enabled" aria-controls="ec-language-panel"><span class="ec-toggle-track" aria-hidden="true"></span><span>Dodatkowe wersje językowe<small>Język polski w cenie pakietu</small></span></label>'+
+            '<div class="ec-language-box"><label class="ec-language-switch-label ec-interactive"><span class="ec-language-label-text"><strong>Dodatkowe wersje językowe</strong><small>Język polski w cenie pakietu</small></span><input type="checkbox" role="switch" class="ec-language-toggle" id="ec-language-enabled" aria-controls="ec-language-panel"><span class="ec-toggle-track" aria-hidden="true"></span></label>'+
             '<div id="ec-language-panel" hidden><div class="ec-language-list" id="ec-language-rows"></div>'+
             '<button class="ec-language-add ec-interactive" type="button" id="ec-add-language">+ Dodaj kolejny język</button>'+
-            '<div class="ec-language-total"><strong>Koszt wersji językowych</strong><strong id="ec-language-total" aria-live="polite"></strong></div>'+
-            '<p class="ec-muted" id="ec-language-basis"></p><p class="ec-note">Tłumaczenie treści jest wyceniane osobno.</p></div></div>';
+            '<div class="ec-language-total-box"><div class="ec-language-total"><strong>Koszt wersji językowych</strong><strong id="ec-language-total" aria-live="polite"></strong></div>'+
+            '<p class="ec-muted" id="ec-language-basis"></p><p class="ec-note">Tłumaczenie treści jest wyceniane osobno.</p></div></div></div>';
           wizardPanes[3].prepend(lang);
           sections[7].querySelector("h3").textContent = "Hosting i opieka techniczna";
 
