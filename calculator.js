@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261201-34";
+        root.dataset.calculatorBuild = "20261201-35";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -930,7 +930,7 @@
           q("#ec-language-rows").innerHTML=selected.map((language,index)=>{
             const options=languageChoices.filter(name=>name===language||!selected.includes(name)).map(name=>'<option value="'+escapeTemplateText(name)+'"'+(name===language?' selected':'')+'>'+escapeTemplateText(name)+'</option>').join("");
             const amount=languageCost(current,s.billing,index);
-            return '<div class="ec-language-row" data-language-index="'+index+'"><div class="ec-language-row-head"><strong>Język dodatkowy '+(index+1)+'</strong><span>+'+languagePercent(index)+'% ceny pakietu</span></div><div class="ec-language-row-controls"><select class="ec-language-select ec-language-choice" aria-label="Wybierz język numer '+(index+1)+'">'+options+'</select><button type="button" class="ec-language-remove ec-interactive" data-language-remove="'+index+'" aria-label="Usuń język '+escapeTemplateText(language)+'"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg><span>Usuń</span></button></div><div class="ec-language-price"><span>Koszt tego języka</span><strong>+'+languageMoney(amount)+'</strong></div></div>';
+            return '<div class="ec-language-row" data-language-index="'+index+'"><div class="ec-language-row-head"><strong>Język dodatkowy '+(index+1)+'</strong><span>+'+languagePercent(index)+'%</span></div><div class="ec-language-row-controls"><select class="ec-language-select ec-language-choice" aria-label="Wybierz język numer '+(index+1)+'">'+options+'</select></div><div class="ec-language-price"><strong>+'+languageMoney(amount)+'</strong><button type="button" class="ec-language-remove ec-interactive" data-language-remove="'+index+'" aria-label="Usuń język '+escapeTemplateText(language)+'" title="Usuń język"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg></button></div></div>';
           }).join("");
           q("#ec-add-language").disabled=selected.length>=languageChoices.length;
           q("#ec-add-language").textContent=selected.length>=languageChoices.length?"Dodano wszystkie dostępne języki":"+ Dodaj kolejny język";
