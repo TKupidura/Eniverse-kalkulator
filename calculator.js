@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261201-35";
+        root.dataset.calculatorBuild = "20261201-36";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -240,7 +240,11 @@
         const languagePercent=i=>languageConfig.stawkiProcentowe[Math.min(i,languageConfig.stawkiProcentowe.length-1)];
         function languageCost(p,billing,i){
           const base=p.recurring?contractBase(billing):p.price;
-          return roundMoney(base*languagePercent(i)/100);
+          // Round each language separately: half a zloty rounds down.
+          const amount=base*languagePercent(i)/100;
+          const whole=Math.floor(amount);
+          const tolerance=Number.EPSILON*Math.max(1,Math.abs(amount))*4;
+          return whole+(amount-whole>0.5+tolerance?1:0);
         }
         function languageItems(p,s,billing=s.billing){
           return languageConfig.aktywne?(s.languages||[]).filter((l,i,a)=>languageChoices.includes(l)&&a.indexOf(l)===i).map((l,i)=>({name:l,percent:languagePercent(i),amount:languageCost(p,billing,i)})):[];
