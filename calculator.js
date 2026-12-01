@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261130-32";
+        root.dataset.calculatorBuild = "20261201-33";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -73,6 +73,8 @@
           if(!c.rozbudowa || typeof c.rozbudowa!=="object") throw Error("Brak rozbudowy");
           for(const [key,x] of Object.entries(c.rozbudowa))if(!["dodatkowaSekcja","dodatkowaPodstrona","dodatkowyJezyk","dodatkowaRundaPoprawek"].includes(key)||!x||!nameOK(x.nazwa)||!priceOK(x.cena))throw Error("Niepoprawna rozbudowa: "+key+"; nowe usługi dodawaj do dodatki");
           Object.values(c.rozbudowa).forEach(x=>periodOf(x));
+          const lang=c.jezyki;
+          if(!lang||typeof lang.aktywne!=="boolean"||!Array.isArray(lang.stawkiProcentowe)||!lang.stawkiProcentowe.length||lang.stawkiProcentowe.some(n=>typeof n!=="number"||!Number.isFinite(n)||n<0||n>100)||!Array.isArray(lang.lista)||!lang.lista.length||lang.lista.some(n=>!nameOK(n))||new Set(lang.lista).size!==lang.lista.length)throw Error("Niepoprawne ustawienia języków");
           const miniDeposit=c.pakiety.find(p=>p.id==="mini")?.zaliczka;
           if(miniDeposit!==undefined&&(!miniDeposit||typeof miniDeposit.aktywna!=="boolean"||!priceOK(miniDeposit.progKwotowy)||typeof miniDeposit.procent!=="number"||!Number.isFinite(miniDeposit.procent)||miniDeposit.procent<0||miniDeposit.procent>100))throw Error("Niepoprawne ustawienia zaliczki Abonamentu");
           const u=c.ustawienia;
@@ -234,7 +236,15 @@
         const annualExtras=(p,st)=>annualServices.filter(x=>annualSelected(p,st,x.id)&&!annualIncluded(p,x.id));
         const annualName=(id,fallback)=>annualServices.find(x=>x.id===id)?.nazwa||fallback;
         const expansion=cennik.rozbudowa;
-        const languagePrice=expansion.dodatkowyJezyk?.cena??0;
+        const languageConfig=cennik.jezyki;
+        const languagePercent=i=>languageConfig.stawkiProcentowe[Math.min(i,languageConfig.stawkiProcentowe.length-1)];
+        function languageCost(p,billing,i){
+          const base=p.recurring?contractBase(billing):p.price;
+          return roundMoney(base*languagePercent(i)/100);
+        }
+        function languageItems(p,s,billing=s.billing){
+          return languageConfig.aktywne?(s.languages||[]).filter((l,i,a)=>languageChoices.includes(l)&&a.indexOf(l)===i).map((l,i)=>({name:l,percent:languagePercent(i),amount:languageCost(p,billing,i)})):[];
+        }
         const sectionPrice=expansion.dodatkowaSekcja?.cena??0;
         const pagePrice=expansion.dodatkowaPodstrona?.cena??0;
         const revisionPrice=expansion.dodatkowaRundaPoprawek?.cena??0;
@@ -252,11 +262,7 @@
         q("#ec-mini-annual-price").textContent = money(aboPricing.annual);
         q("#ec-monthly-rate").textContent = rateMoney(aboPricing.monthly,aboUnit("monthly"));
         q("#ec-annual-rate").textContent = rateMoney(aboPricing.annual,aboUnit("annual")) + " · promocja";
-        const languageChoices = [
-          "Angielski","Niemiecki","Ukraiński","Francuski","Hiszpański",
-          "Włoski","Czeski","Niderlandzki","Portugalski","Szwedzki",
-          "Norweski","Rosyjski","Chiński","Arabski"
-        ];
+        const languageChoices = languageConfig.lista;
         const revisionText = (n) =>
           n === 0
             ? "Brak sesji poprawek"
@@ -917,30 +923,18 @@
             .join("");
         }
         function renderLanguages() {
-          const selected = states[current.id].languages || [];
-          // Gdy lista jest pusta, pokazujemy pierwszy wyłączony przełącznik.
-          const rows = selected.length ? selected : [null];
-          q("#ec-language-rows").innerHTML = rows.map((language, index) => {
-            const enabled = !!language;
-            const chosen = enabled ? language : languageChoices[0];
-            const choices = languageChoices.filter(name => name === chosen || !selected.includes(name));
-            const options = choices.map(name =>
-              '<option value="' + name + '"' + (name === chosen ? ' selected' : '') + '>' + name + '</option>'
-            ).join('');
-            return '<div class="ec-language-row" data-language-index="' + index + '">' +
-              '<label class="ec-language-switch-label ec-interactive">' +
-              '<input type="checkbox" role="switch" class="ec-language-toggle" aria-label="Dodaj język numer ' +
-              (index + 1) + '" ' + (enabled ? 'checked ' : '') + '>' +
-              '<span class="ec-toggle-track" aria-hidden="true"></span>' +
-              '<span>' + (index ? escapeTemplateText(expansion.dodatkowyJezyk?.nazwa||'Dodaj język')+' '+(index+1) : escapeTemplateText(expansion.dodatkowyJezyk?.nazwa||'Dodaj język')) + '</span></label>' +
-              '<select class="ec-language-select ec-language-choice" aria-label="Wybierz język numer ' +
-              (index + 1) + '"' + (enabled ? '' : ' disabled') + '>' + options + '</select>' +
-              '</div>';
-          }).join('');
-          const addButton = q("#ec-add-language");
-          addButton.disabled = !selected.length || selected.length === languageChoices.length;
-          addButton.textContent = selected.length === languageChoices.length
-            ? "Dodano wszystkie dostępne języki" : "+ Dodaj kolejny język";
+          const s=states[current.id],selected=s.languages||[],active=languageConfig.aktywne&&selected.length>0;
+          q("#ec-language-enabled").checked=active;
+          q("#ec-language-panel").hidden=!active;
+          q("#ec-language-rows").innerHTML=selected.map((language,index)=>{
+            const options=languageChoices.filter(name=>name===language||!selected.includes(name)).map(name=>'<option value="'+escapeTemplateText(name)+'"'+(name===language?' selected':'')+'>'+escapeTemplateText(name)+'</option>').join("");
+            const amount=languageCost(current,s.billing,index);
+            return '<div class="ec-language-row" data-language-index="'+index+'"><div class="ec-language-row-head"><strong>Język dodatkowy '+(index+1)+'</strong><span>+'+languagePercent(index)+'%</span></div><div class="ec-language-row-controls"><select class="ec-language-select ec-language-choice" aria-label="Wybierz język numer '+(index+1)+'">'+options+'</select><button type="button" class="ec-language-remove" data-language-remove="'+index+'" aria-label="Usuń język '+escapeTemplateText(language)+'">×</button></div><div class="ec-language-price">+'+money(amount)+'</div></div>';
+          }).join("");
+          q("#ec-add-language").disabled=selected.length>=languageChoices.length;
+          q("#ec-add-language").textContent=selected.length>=languageChoices.length?"Dodano wszystkie dostępne języki":"+ Dodaj kolejny język";
+          q("#ec-language-total").textContent=money(roundMoney(languageItems(current,s).reduce((sum,x)=>sum+x.amount,0)));
+          q("#ec-language-basis").textContent=current.recurring?"Podstawa naliczania: cena pakietu za "+contractPeriod+" ("+money(contractBase(s.billing))+"). "+(s.billing==="monthly"?"Koszt języków rozkładamy na raty.":""):"Podstawa naliczania: cena pakietu ("+money(current.price)+").";
         }
         function fill() {
           const p = current,
@@ -1034,8 +1028,7 @@
           }
           q("#ec-revisions").closest(".ec-section").hidden=!expansion.dodatkowaRundaPoprawek;
           q("#ec-revisions").closest(".ec-section").querySelector("h3").textContent=expansion.dodatkowaRundaPoprawek?.nazwa||"";
-          q("#ec-language-rows").closest(".ec-section").hidden=!expansion.dodatkowyJezyk;
-          q("#ec-language-rows").closest(".ec-section").querySelector("h3").textContent=expansion.dodatkowyJezyk?.nazwa==="Dodaj język"?"Języki obce na stronie":(expansion.dodatkowyJezyk?.nazwa||"");
+          q("#ec-language-section").hidden=!languageConfig.aktywne;
           update();
         }
         function count(id) {
@@ -1045,7 +1038,7 @@
           return n;
         }
         const val = (name) => q(`[name="${name}"]:checked`).value;
-        function calculate() {
+        function calculate(billing=states[current.id].billing) {
           const p=current,s=states[p.id],n=p.recurring?months:12,items=[],recurringItems=[];
           let extra=0,host=0,hostInitial=0,monthly=0,annual=0,otherInitial=0;
           const projectBase=p.recurring?0:periodOf(p)?0:p.price;
@@ -1069,11 +1062,11 @@
           if(s.contact>p.contact)add(contacts[s.contact][0],variantDelta(contactConfig,s.contact,p.contact,n),periodOf(contactConfig[s.contact]));
           if(expansion.dodatkowaRundaPoprawek&&s.revisions)add(expansion.dodatkowaRundaPoprawek.nazwa+" × "+s.revisions,s.revisions*revisionPrice,periodOf(expansion.dodatkowaRundaPoprawek),false,false,s.revisions,revisionPrice);
           if(trainingCharge())add("Zmiana szkolenia: "+trainingLabel(),trainingCharge(),periodOf(trainingConfig[s.training]));
-          if(expansion.dodatkowyJezyk&&s.languages?.length)add(expansion.dodatkowyJezyk.nazwa+" × "+s.languages.length+" ("+s.languages.join(", ")+")",s.languages.length*languagePrice,periodOf(expansion.dodatkowyJezyk),false,false,s.languages.length,languagePrice);
+          languageItems(p,s,billing).forEach(x=>add("Wersja językowa: "+x.name+" ("+x.percent+"%)",x.amount));
           for(const [key,label,price] of [...extraServices,...seoServices])if(serviceAvailable(p,key)&&s[key]&&!serviceIncluded(p,key))add(label,price,periodOf(serviceConfigs.get(key)));
           annualExtras(p,s).forEach(x=>add(x.nazwa,x.cena,periodOf(x),true));
-          const year=p.recurring?contractBase(s.billing):p.price;
-          const total=p.recurring?installmentPlan(extra,s.billing).contract:roundMoney(projectBase+extra);
+          const year=p.recurring?contractBase(billing):p.price;
+          const total=p.recurring?installmentPlan(extra,billing).contract:roundMoney(projectBase+extra);
           return {items,recurringItems,extra,year,host,hostInitial,monthly,annual,otherInitial,projectBase,total,contract:p.recurring?total:null};
         }
         function itemValue(x,n){
@@ -1096,10 +1089,8 @@
           s.annual=Object.fromEntries(annualServices.map(x=>[x.id,!!q("#ec-annual-"+x.id)?.checked]));
           s.hosting=!!s.annual.hosting&&!annualIncluded(p,"hosting");
           s.care=!!s.annual.care;
-          s.languages = !expansion.dodatkowyJezyk?[]:all("#ec-language-rows .ec-language-row").filter(row =>
-            row.querySelector(".ec-language-toggle").checked
-          ).map(row => row.querySelector(".ec-language-choice").value)
-           .filter((language, index, languages) => language && languages.indexOf(language) === index);
+          s.languages = !languageConfig.aktywne||!q("#ec-language-enabled").checked?[]:all("#ec-language-rows .ec-language-choice").map(el=>el.value)
+           .filter((language,index,languages)=>languageChoices.includes(language)&&languages.indexOf(language)===index);
           extraServices.forEach(([key,, ,mayBeIncluded]) => {
             s[key] = serviceAvailable(p,key) && (serviceIncluded(p,key) || !!q("#ec-addon-" + key)?.checked);
           });
@@ -1312,12 +1303,15 @@
 
           const lang = document.createElement("section");
           lang.className = "ec-section";
+          lang.id="ec-language-section";
           lang.innerHTML =
-            '<h3>Języki obce na stronie</h3>' +
-            '<p class="ec-muted">Włącz język i wybierz go z listy. Możesz dodać kilka wersji językowych. Cena: ' + rateMoney(languagePrice,periodOf(expansion.dodatkowyJezyk)) + ' za każdy język. Tłumaczenie treści jest wyceniane osobno.</p>' +
-            '<div class="ec-language-list" id="ec-language-rows"></div>' +
-            '<button class="ec-language-add ec-interactive" type="button" id="ec-add-language">+ Dodaj kolejny język</button>';
-          wizardPanes[3].insertBefore(lang,sections[7]);
+            '<h3>Języki</h3><p class="ec-muted">Rozszerz swoją stronę o dodatkowe wersje językowe.</p>'+
+            '<div class="ec-language-box"><label class="ec-language-switch-label ec-interactive"><input type="checkbox" role="switch" class="ec-language-toggle" id="ec-language-enabled" aria-controls="ec-language-panel"><span class="ec-toggle-track" aria-hidden="true"></span><span>Dodatkowe wersje językowe<small>Język polski w cenie pakietu</small></span></label>'+
+            '<div id="ec-language-panel" hidden><div class="ec-language-list" id="ec-language-rows"></div>'+
+            '<button class="ec-language-add ec-interactive" type="button" id="ec-add-language">+ Dodaj kolejny język</button>'+
+            '<div class="ec-language-total"><strong>Koszt wersji językowych</strong><strong id="ec-language-total" aria-live="polite"></strong></div>'+
+            '<p class="ec-muted" id="ec-language-basis"></p><p class="ec-note">Tłumaczenie treści jest wyceniane osobno.</p></div></div>';
+          wizardPanes[3].prepend(lang);
           sections[7].querySelector("h3").textContent = "Hosting i opieka techniczna";
 
           const final = document.createElement("div");
@@ -1472,6 +1466,14 @@
           q("#ec-next").focus();
         });
         q("#ec-config").addEventListener("change", (event) => {
+          if(event.target.id==="ec-language-enabled"){
+            const enabled=event.target.checked;
+            read();
+            if(enabled&&!states[current.id].languages.length)states[current.id].languages=[languageChoices[0]];
+            renderLanguages();
+            update();
+            return;
+          }
           update();
           // Natychmiastowe odświeżenie podpisu po wyborze szablonu Abonament.
           if (event.target.closest("#ec-template-options")) {
@@ -1482,7 +1484,13 @@
               : "Nie wybrano jeszcze szablonu ani opcji wyboru później.";
           }
           // Aktualizacja list po zmianie języka lub stanu przełącznika.
-          if (event.target.closest("#ec-language-rows")) renderLanguages();
+          if (event.target.closest("#ec-language-rows")||event.target.name==="ec-billing") renderLanguages();
+        });
+        q("#ec-language-rows").addEventListener("click",event=>{
+          const button=event.target.closest("[data-language-remove]");if(!button)return;
+          read();
+          states[current.id].languages.splice(Number(button.dataset.languageRemove),1);
+          renderLanguages();update();
         });
         q("#ec-add-language").addEventListener("click", () => {
           // Najpierw zachowaj pozostałe ustawienia; nie resetuj konfiguracji.
@@ -1678,7 +1686,7 @@
             ...(cennik.kontakt.length?[["Kontakt",contacts[s.contact][0]]]:[]),
             ...(cennik.szkolenia.length?[["Szkolenie",trainingLabel()]]:[]),
             ["Rundy poprawek",String(p.revisions+s.revisions)+" ("+p.revisions+" w cenie, "+s.revisions+" dodatkowych)"],
-            ...(s.languages?.length?[["Dodatkowe języki",s.languages.length+" — "+s.languages.join(", ")]]:[])];
+            ...(languageItems(p,s).length?[["Dodatkowe języki",s.languages.length+" — "+s.languages.join(", ")]]:[])];
           const included=[...fixed(p).filter(x=>x[1]).map(x=>x[0]),...scopeChips(p),
             ...[...extraServices,...seoServices].filter(([key])=>serviceIncluded(p,key)).map(([,label])=>label),
             ...annualServices.filter(x=>annualIncluded(p,x.id)).map(x=>x.nazwa+" — "+(p.recurring?"w okresie umowy":p.hosting==="year"?"w cenie na pierwszy rok":"w cenie pakietu"))].filter(Boolean);
@@ -2045,7 +2053,7 @@
             extraPart:(payments[0]-bases[0])/100,baseFirst:bases[0]/100,contract:payments.reduce((sum,n)=>sum+n,0)/100,
             payments:payments.map(n=>n/100)};
         }
-        function miniPlan(billing=states[current.id].billing){return installmentPlan(calculate().extra,billing);}
+        function miniPlan(billing=states[current.id].billing){return installmentPlan(calculate(billing).extra,billing);}
         function directMiniSchedule(billing=states[current.id].billing){
           const b=miniPlan(billing);
           if(b.annual){

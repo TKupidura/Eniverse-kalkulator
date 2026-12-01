@@ -212,16 +212,27 @@ window.ENIVERSE_CENNIK = {
       cena: 60,
       okresOplaty: ""
     },
-    // dodatkowyJezyk: {
-    //   nazwa: "Dodaj język",
-    //   cena: 110,
-    //   okresOplaty: ""
-    // },
     dodatkowaRundaPoprawek: {
       nazwa: "Sesje poprawek",
       cena: 250,
       okresOplaty: ""
     }
+  },
+
+  // ============================================================
+  // 02a. DODATKOWE WERSJE JĘZYKOWE
+  // ============================================================
+  // Każda stawka jest procentem SAMEJ ceny bazowej pakietu.
+  // Ostatnia stawka obowiązuje dla czwartego i każdego kolejnego
+  // języka. Abonament: baza za cały okres wybranego rozliczenia.
+  // Koszt tłumaczenia treści jest wyceniany osobno.
+  jezyki: {
+    aktywne: true,
+    stawkiProcentowe: [30, 25, 20, 15],
+    lista: ["Angielski", "Niemiecki", "Francuski", "Hiszpański",
+      "Włoski", "Czeski", "Słowacki", "Ukraiński", "Niderlandzki",
+      "Norweski", "Szwedzki", "Duński", "Portugalski", "Rosyjski",
+      "Chiński", "Arabski", "Inny język"]
   },
 
   // ============================================================
