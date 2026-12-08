@@ -11,8 +11,12 @@ jobs:
       - name: Export exact Quote Mail 2.0.0 files
         uses: actions/upload-artifact@v4
         with:
-          name: quote-mail-2.0.0-source
-          path: eniverse-quote-mail/*.php
+          name: manager-pricing-test-source
+          path: |
+            eniverse-quote-mail/*.php
+            pricing.js
+            calculator.js
+            tests/quote-baseline.cjs
           retention-days: 7
           if-no-files-found: error
 
