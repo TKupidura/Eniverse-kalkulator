@@ -21,8 +21,6 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
     env:
       ENIVERSE_REPO: ${{ github.workspace }}
-      ENIVERSE_FIXTURE: ${{ runner.temp }}/eniverse-fixture.json
-      ENIVERSE_TEST_MAIL_LOG: ${{ runner.temp }}/eniverse-test-mails.jsonl
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,6 +31,10 @@ jobs:
           php-version: '8.3'
           extensions: mysqli, mbstring, iconv, curl, zip
           tools: wp-cli
+      - name: Set temporary paths
+        run: |
+          echo "ENIVERSE_FIXTURE=$RUNNER_TEMP/eniverse-fixture.json" >> "$GITHUB_ENV"
+          echo "ENIVERSE_TEST_MAIL_LOG=$RUNNER_TEMP/eniverse-test-mails.jsonl" >> "$GITHUB_ENV"
       - name: Install isolated WordPress and CF7
         run: |
           set -euxo pipefail
