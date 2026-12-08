@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Eniverse Quote Mail
  * Description: Czytelne wyceny kalkulatora stron WWW w Contact Form 7.
- * Version: 2.0.0-dev.1
+ * Version: 2.0.0
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;

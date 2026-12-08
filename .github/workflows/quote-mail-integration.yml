@@ -23,6 +23,8 @@ jobs:
       ENIVERSE_REPO: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -46,12 +48,26 @@ jobs:
           mkdir -p "$WP/wp-content/mu-plugins"
           cp tests/wp-mail-capture.php "$WP/wp-content/mu-plugins/eniverse-mail-capture.php"
           wp --path="$WP" plugin install contact-form-7 --activate
-          cp -r eniverse-quote-mail "$WP/wp-content/plugins/"
+          mkdir -p "$WP/wp-content/plugins/eniverse-quote-mail"
+          for file in eniverse-quote-mail.php quote-pdf.php; do
+            git show 904b70a14fa37779e8afbb87f6b906065ade8a8e:eniverse-quote-mail/$file > "$WP/wp-content/plugins/eniverse-quote-mail/$file"
+          done
           wp --path="$WP" plugin activate eniverse-quote-mail
+          wp --path="$WP" eval-file tests/wp-fixture.php
+          wp --path="$WP" option delete eniverse_quote_api_settings
+          wp --path="$WP" plugin deactivate eniverse-quote-mail
+          cp eniverse-quote-mail/*.php "$WP/wp-content/plugins/eniverse-quote-mail/"
+          wp --path="$WP" plugin activate eniverse-quote-mail
+          wp --path="$WP" eval 'if (!empty(eniverse_quote_api_settings()["enabled"])) exit(1); echo "PASS: API disabled after update";'
+          wp --path="$WP" eval '$ids=json_decode(file_get_contents(getenv("ENIVERSE_FIXTURE")),true); foreach($ids as $mode=>$id){if(eniverse_quote_form_mode(WPCF7_ContactForm::get_instance($id))!==$mode)exit(1);}update_option("eniverse_quote_api_settings",array_merge(array("enabled"=>1),$ids));echo "PASS: existing CF7 forms preserved";'
           wp --path="$WP" core version
           wp --path="$WP" plugin list
-          wp --path="$WP" eval-file tests/wp-fixture.php
           rm -f "$ENIVERSE_TEST_MAIL_LOG"
+      - name: Prepare browser tests
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          wp --path="$RUNNER_TEMP/eniverse-wp" eval-file tests/wp-browser-fixture.php
       - name: Real HTTP submission and attachment tests
         run: |
           set -euo pipefail
@@ -62,6 +78,7 @@ jobs:
             sleep 1
           done
           node tests/wp-cf7-integration.cjs
+          node tests/wp-browser.cjs
       - name: PHP server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/eniverse-php.log" || true

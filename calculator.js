@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261208-37-dev1";
+        root.dataset.calculatorBuild = "20261208-38";
         const production = root.dataset.mode === "production";
         const quoteApiMode = production && root.dataset.quoteTransport === "api";
         let galleryPortal = null;
