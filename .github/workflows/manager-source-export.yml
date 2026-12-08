@@ -1,0 +1,17 @@
+name: Export verified Quote Mail source
+on:
+  push:
+    branches: ['eniverse-manager-dev']
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Export exact Quote Mail 2.0.0 files
+        uses: actions/upload-artifact@v4
+        with:
+          name: quote-mail-2.0.0-source
+          path: eniverse-quote-mail/*.php
+          retention-days: 7
+          if-no-files-found: error
