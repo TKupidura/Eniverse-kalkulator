@@ -2,8 +2,9 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261201-36";
+        root.dataset.calculatorBuild = "20261208-37-dev1";
         const production = root.dataset.mode === "production";
+        const quoteApiMode = production && root.dataset.quoteTransport === "api";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
           all = (s) => [...root.querySelectorAll(s), ...(galleryPortal ? galleryPortal.querySelectorAll(s) : [])],
@@ -1796,10 +1797,12 @@
           pdfSending=true;button.disabled=true;button.textContent="Wysyłanie…";status.hidden=false;status.textContent="Przygotowujemy wycenę…";
           const values={client_name:name.value,client_phone:phone.value,client_email:email.value,package_name:current.name,quote_summary:quoteText(),quote_layout:quoteLayoutPayload(),privacy_ack:privacy.checked};
           try{
-            const endpoint=new URL("quote-pdf",root.dataset.templatesApi);
-            const response=await fetch(endpoint.href,{method:"GET",credentials:"same-origin",cache:"no-store"});
-            const capability=response.ok?await response.json():null;
-            if(capability?.styled_pdf_form!==true)throw Error("Wysyłka wycen PDF wymaga aktualizacji wtyczki. Skontaktuj się z agencją.");
+            if(!quoteApiMode){
+              const endpoint=new URL("quote-pdf",root.dataset.templatesApi);
+              const response=await fetch(endpoint.href,{method:"GET",credentials:"same-origin",cache:"no-store"});
+              const capability=response.ok?await response.json():null;
+              if(capability?.styled_pdf_form!==true)throw Error("Wysyłka wycen PDF wymaga aktualizacji wtyczki. Skontaktuj się z agencją.");
+            }
             await sendToCF7(values,"#eniverse-pdf-form");
             form.hidden=true;
             const intro=form.closest("#ec-pdf-lead")?.querySelector("#ec-pdf-intro");if(intro)intro.hidden=true;
@@ -1817,7 +1820,140 @@
           return btoa(binary);
         }
         // Use CF7's native form submission so its validation, spam controls and mail settings remain active.
-        function sendToCF7(values,selector="#eniverse-quote-form") {
+        // Quote Mail 2.0: use CF7's own multipart feedback endpoint.
+        // No diagnostics calls, synthetic CF7 form, second transport, or automatic fallback.
+        function sameOriginQuoteURL(value){
+          const url=new URL(value,window.location.href);
+          if(url.origin!==window.location.origin||!["https:","http:"].includes(url.protocol)||url.username||url.password)throw Error("Niepoprawny adres integracji formularza.");
+          return url;
+        }
+        async function quoteJSON(url,options,timeout){
+          const controller=new AbortController();
+          const timer=setTimeout(()=>controller.abort(),timeout);
+          try{
+            const response=await fetch(url.href,{...options,credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
+            if(!response.ok)throw Error("Serwer nie potwierdził operacji ("+response.status+").");
+            const result=await response.json();
+            if(!result||typeof result!=="object")throw Error("Niepoprawna odpowiedź serwera.");
+            return result;
+          }finally{clearTimeout(timer);}
+        }
+        async function quoteConfig(mode){
+          const url=sameOriginQuoteURL(root.dataset.quoteApi||"/wp-json/eniverse/v1/quote-config");
+          url.searchParams.set("mode",mode);
+          const data=await quoteJSON(url,{method:"GET"},15000);
+          if(data.version!==1||!Number.isSafeInteger(data.id)||data.id<=0||typeof data.feedback!=="string"||typeof data.locale!=="string"||typeof data.cf7_version!=="string"||typeof data.turnstile_sitekey!=="string")throw Error("Formularz wysyłkowy nie jest poprawnie skonfigurowany.");
+          data.url=sameOriginQuoteURL(data.feedback);
+          return data;
+        }
+        function cf7ApiBody(values,config,token){
+          const data=new FormData();
+          for(const [key,value] of Object.entries(values)){
+            if(key==="privacy_ack"){
+              if(value!==true)throw Error("Potwierdź zapoznanie się z polityką prywatności.");
+              data.set(key,"1");
+            }else data.set(key,String(value??""));
+          }
+          data.set("_wpcf7",String(config.id));
+          data.set("_wpcf7_version",config.cf7_version);
+          data.set("_wpcf7_locale",config.locale);
+          data.set("_wpcf7_unit_tag","wpcf7-f"+config.id+"-o1");
+          data.set("_wpcf7_container_post","0");
+          data.set("_wpcf7_posted_data_hash","");
+          if(token)data.set("_wpcf7_turnstile_response",token);
+          return data;
+        }
+        function cf7ApiResult(data){
+          if(data.status==="mail_sent")return;
+          const errors={
+            validation_failed:"Formularz odrzucił dane. Sprawdź wymagane pola.",
+            acceptance_missing:"Brak wymaganej akceptacji.",
+            spam:"Zgłoszenie zostało zatrzymane przez zabezpieczenia antyspamowe. Spróbuj ponownie.",
+            mail_failed:"Nie udało się wysłać wiadomości. Skontaktuj się z agencją.",
+            aborted:"Wysyłka została przerwana. Skontaktuj się z agencją."
+          };
+          const detail=data.status==="validation_failed"&&Array.isArray(data.invalid_fields)?data.invalid_fields.slice(0,10).map(x=>String(x?.message||"")).filter(Boolean).join(" "):"";
+          throw Error((errors[data.status]||"Contact Form 7 nie potwierdził wysyłki.")+(detail?" "+detail:""));
+        }
+        let quoteTurnstileLoading=null;
+        function loadQuoteTurnstile(){
+          if(typeof window.turnstile?.render==="function")return Promise.resolve(window.turnstile);
+          if(quoteTurnstileLoading)return quoteTurnstileLoading;
+          quoteTurnstileLoading=new Promise((resolve,reject)=>{
+            let script=[...document.scripts].find(s=>s.src.startsWith("https://challenges.cloudflare.com/turnstile/v0/api.js"));
+            let owned=false;
+            if(!script){
+              script=document.createElement("script");script.async=true;
+              script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";owned=true;
+            }
+            let timer,poll,settled=false;
+            function done(error){
+              if(settled)return;settled=true;clearTimeout(timer);clearInterval(poll);
+              script.removeEventListener("error",failed);
+              if(error){if(owned)script.remove();reject(error);}
+              else resolve(window.turnstile);
+            }
+            function failed(){done(Error("Nie udało się wczytać zabezpieczenia formularza."));}
+            script.addEventListener("error",failed,{once:true});
+            poll=setInterval(()=>{if(typeof window.turnstile?.render==="function")done();},100);
+            timer=setTimeout(failed,15000);
+            if(owned)document.head.appendChild(script);
+          }).finally(()=>{quoteTurnstileLoading=null;});
+          return quoteTurnstileLoading;
+        }
+        async function quoteChallenge(form,key){
+          if(!key)return {token:"",cleanup:()=>{}};
+          const ts=await loadQuoteTurnstile();
+          if(!form?.isConnected||!form.getClientRects().length)throw Error("Otwórz ponownie formularz.");
+          const slot=document.createElement("div");
+          slot.className="ec-quote-turnstile";
+          slot.style.cssText="min-width:0;max-width:100%;margin:8px 0;";
+          const button=form.querySelector('button[type="submit"]');
+          if(!button)throw Error("Nie znaleziono przycisku formularza.");
+          button.before(slot);
+          let widget,timer,watch;
+          const cleanup=()=>{
+            clearTimeout(timer);clearInterval(watch);
+            try{if(widget!==undefined)ts.remove(widget);}catch(e){}
+            slot.remove();
+          };
+          try{
+            const token=await new Promise((resolve,reject)=>{
+              timer=setTimeout(()=>reject(Error("Weryfikacja antyspamowa wygasła. Spróbuj ponownie.")),120000);
+              watch=setInterval(()=>{if(!form.isConnected||!slot.getClientRects().length)reject(Error("Formularz został zamknięty."));},250);
+              widget=ts.render(slot,{sitekey:key,theme:"light",size:"flexible",appearance:"interaction-only","response-field":false,
+                callback:value=>typeof value==="string"&&value?resolve(value):reject(Error("Brak tokenu weryfikacji.")),
+                "error-callback":()=>reject(Error("Nie udało się przeprowadzić weryfikacji antyspamowej. Spróbuj ponownie.")),
+                "expired-callback":()=>reject(Error("Weryfikacja antyspamowa wygasła. Spróbuj ponownie.")),
+                "timeout-callback":()=>reject(Error("Weryfikacja antyspamowa wygasła. Spróbuj ponownie."))
+              });
+            });
+            clearTimeout(timer);clearInterval(watch);
+            return {token,cleanup};
+          }catch(error){cleanup();throw error;}
+        }
+        async function sendToCF7Api(values,mode,form){
+          if(cf7Sending)throw Error("Trwa wysyłka innego formularza.");
+          cf7Sending=true;
+          let challenge;
+          try{
+            const config=await quoteConfig(mode);
+            if(!form?.isConnected||!form.getClientRects().length)throw Error("Otwórz ponownie formularz.");
+            challenge=await quoteChallenge(form,config.turnstile_sitekey);
+            if(!form.isConnected||!form.getClientRects().length)throw Error("Formularz został zamknięty.");
+            const body=cf7ApiBody(values,config,challenge.token);
+            let result;
+            try{result=await quoteJSON(config.url,{method:"POST",body},45000);}
+            catch(error){throw Error("Brak potwierdzenia wysyłki. Aby uniknąć duplikatu, przed ponowną próbą skontaktuj się z agencją.");}
+            cf7ApiResult(result);
+          }finally{try{challenge?.cleanup();}finally{cf7Sending=false;}}
+        }
+        function sendToCF7(values,selector="#eniverse-quote-form"){
+          if(!quoteApiMode)return sendToCF7Legacy(values,selector);
+          const pdf=selector==="#eniverse-pdf-form";
+          return sendToCF7Api(values,pdf?"pdf":"inquiry",q(pdf?"#ec-pdf-form":"#ec-lead-form"));
+        }
+        function sendToCF7Legacy(values,selector="#eniverse-quote-form") {
           return new Promise((resolve,reject)=>{
             if(cf7Sending){reject(new Error("Trwa wysyłka innego formularza. Zaczekaj na jej zakończenie."));return;}
             const container=document.querySelector(selector);

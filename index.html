@@ -34,9 +34,8 @@ body.eni-calc-scroll-locked { overflow: hidden; }
       .eniverse-pricing .enp-card[data-eni-featured="true"] .ec-elementor-badge { position:absolute; top:-10px; right:14px; background:#DD0629; color:#fff; font-size:10px; font-weight:600; line-height:1; padding:6px 9px; border-radius:2px; }
 
 /* Dedykowany formularz Contact Form 7. */
-body:not(.elementor-editor-active) :is(#eniverse-quote-form,#eniverse-pdf-form) { position:absolute!important; width:1px!important; height:1px!important; overflow:hidden!important; clip-path:inset(50%); pointer-events:none; }
 </style>
-<link rel="stylesheet" href="calculator.css?v=20261201-36">
+<link rel="stylesheet" href="calculator.css?v=20261208-37-dev1">
 
 <!-- Style wyłącznie boxów i sekcji ofertowej -->
 <style id="eniverse-boxy-pakietow">
@@ -2097,7 +2096,7 @@ body:not(.elementor-editor-active) :is(#eniverse-quote-form,#eniverse-pdf-form) 
 
     <!-- WIDOK CENNIKA I KONFIGURATORY -->
     <style id="ec-pdf-controls-style">
-/* 20261201-36: dedicated controls, independent of theme button styles. */
+/* 20261208-37-dev1: dedicated controls, independent of theme button styles. */
 :is(#eni-calc,#eni-calc-portal) #ec-summary button#ec-download-pdf,:is(#eni-calc,#eni-calc-portal) #ec-lead-form button#ec-copy-toggle{
 appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box!important;
 font-family:inherit!important;font-size:13px!important;font-weight:600!important;line-height:1.4!important;
@@ -2117,7 +2116,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
 :is(#eni-calc,#eni-calc-portal) #ec-summary button#ec-download-pdf:focus-visible,:is(#eni-calc,#eni-calc-portal) #ec-lead-form button#ec-copy-toggle:focus-visible{outline:2px solid #DD0629!important;outline-offset:3px!important;}
 </style>
 <style id="ec-language-controls-style">
-/* 20261201-36: scoped language cards, resistant to Elementor theme rules. */
+/* 20261208-37-dev1: scoped language cards, resistant to Elementor theme rules. */
 :is(#eni-calc,#eni-calc-portal) #ec-language-section{min-width:0;}
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-box{display:block!important;box-sizing:border-box!important;min-width:0;padding:0!important;border:0!important;background:transparent!important;}
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-switch-label{position:relative!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:14px!important;padding:5px 0!important;margin:10px 0 0!important;min-height:0!important;width:fit-content!important;max-width:100%!important;box-sizing:border-box!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;cursor:pointer;}
@@ -2167,7 +2166,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total{gap:7px!important;}
 }
 </style>
-    <div id="eni-calc" data-build="20261201-36" data-mode="demo" data-templates-api="https://eniverse.pl/wp-json/eniverse/v1/templates">
+    <div id="eni-calc" data-build="20261208-37-dev1" data-mode="demo" data-templates-api="https://eniverse.pl/wp-json/eniverse/v1/templates">
       <div class="ec-page ec-preview-page" id="ec-demo-page">
         <section id="ec-catalog" aria-label="Cennik Eniverse — podgląd">
           <div class="ec-preview-heading">
@@ -2836,17 +2835,17 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
     window.ENIVERSE_CENNIK = undefined;
     var requestId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     root.dataset.pricingRequest = requestId;
-    loadScript(base + "pricing.js?v=20261201-36-" + encodeURIComponent(requestId), function () {
+    loadScript(base + "pricing.js?v=20261208-37-dev1-" + encodeURIComponent(requestId), function () {
       if (!window.ENIVERSE_CENNIK || !Array.isArray(window.ENIVERSE_CENNIK.pakiety)) {
         fail("pricing.js nie zawiera poprawnego obiektu ENIVERSE_CENNIK.");
         return;
       }
       root.dataset.pricingStatus = "loaded";
-      loadScript(base + "calculator.js?v=20261201-36-" + encodeURIComponent(requestId), function () {
+      loadScript(base + "calculator.js?v=20261208-37-dev1-" + encodeURIComponent(requestId), function () {
         if (!root.dataset.eniInitialized) fail("calculator.js nie uruchomił konfiguratora.");
-        else if (root.dataset.calculatorBuild !== "20261201-36") {
+        else if (root.dataset.calculatorBuild !== "20261208-37-dev1") {
           root.dataset.pricingStatus = "stale-calculator";
-          console.error("Eniverse: wczytano starszy calculator.js. Oczekiwano 20261201-36, otrzymano:", root.dataset.calculatorBuild);
+          console.error("Eniverse: wczytano starszy calculator.js. Oczekiwano 20261208-37-dev1, otrzymano:", root.dataset.calculatorBuild);
         }
       }, function () { fail("Nie udało się pobrać calculator.js."); });
     }, function () { fail("Nie udało się pobrać pricing.js."); });
