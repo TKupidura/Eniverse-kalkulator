@@ -1,0 +1,46 @@
+name: Manager isolated WordPress test runtime
+on:
+  push:
+    branches: ['eniverse-manager-dev']
+  workflow_dispatch:
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3, mbstring, zip, gd, curl, dom, simplexml, xml, xmlreader, xmlwriter, mysqli
+          tools: wp-cli
+      - name: Assemble offline integration test runtime
+        run: |
+          set -euxo pipefail
+          mkdir -p runtime/wordpress runtime/ext runtime/libs
+          wp --path="$PWD/runtime/wordpress" core download --version=7.1.5
+          curl -fLsS https://downloads.wordpress.org/plugin/contact-form-7.6.2.6.zip -o "$RUNNER_TEMP/cf7.zip"
+          curl -fLsS https://downloads.wordpress.org/plugin/sqlite-database-integration.latest-stable.zip -o "$RUNNER_TEMP/sqlite.zip"
+          unzip -q "$RUNNER_TEMP/cf7.zip" -d runtime/wordpress/wp-content/plugins
+          unzip -q "$RUNNER_TEMP/sqlite.zip" -d runtime/wordpress/wp-content/plugins
+          cp "$(command -v wp)" runtime/wp-cli.phar
+          PHP_EXT="$(php -r 'echo ini_get("extension_dir");')"
+          for name in pdo_sqlite sqlite3 mbstring zip gd curl dom simplexml xml xmlreader xmlwriter mysqli; do
+            if [ -f "$PHP_EXT/$name.so" ]; then
+              cp "$PHP_EXT/$name.so" runtime/ext/
+            fi
+          done
+          for so in runtime/ext/*.so; do
+            ldd "$so" | awk '/=> \/.*\.so/ {print $3}' | while read -r lib; do
+              case "$(basename "$lib")" in libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|libresolv.so.*|libgcc_s.so.*|libstdc++.so.*) continue;; esac
+              cp -nL "$lib" "runtime/libs/$(basename "$lib")" || true
+            done
+          done
+          php -v > runtime/php-version.txt
+          php -m >> runtime/php-version.txt
+          tar -czf manager-wp-runtime.tar.gz -C runtime .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-wp-runtime
+          path: manager-wp-runtime.tar.gz
+          retention-days: 7
+          if-no-files-found: error
