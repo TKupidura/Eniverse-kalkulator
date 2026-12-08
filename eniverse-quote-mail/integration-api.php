@@ -54,9 +54,8 @@ function eniverse_quote_api_admin_menu() {
 add_action('admin_menu','eniverse_quote_api_admin_menu');
 
 function eniverse_quote_api_save() {
-    if (!current_user_can('manage_options')) wp_die('Brak uprawnień.',403);
+    if (!current_user_can('manage_options')) wp_die('Brak uprawnień.','',array('response'=>403));
     check_admin_referer('eniverse_quote_api_save');
-    $previous=eniverse_quote_api_settings();
     $next=array('enabled'=>!empty($_POST['enabled'])?1:0);
     $valid=true;
     foreach (array('inquiry','pdf') as $mode) {
@@ -104,7 +103,8 @@ function eniverse_quote_api_admin_page() {
             'Formularz ofertowy'=>(bool)eniverse_quote_api_form($settings['inquiry']??0,'inquiry'),
             'PDF Lead'=>(bool)eniverse_quote_api_form($settings['pdf']??0,'pdf'),
             'Konfiguracja API'=>!empty($settings['enabled']),
-            'Generator PDF'=>function_exists('eniverse_quote_pdf_generate')
+            'Generator PDF'=>function_exists('eniverse_quote_pdf_generate'),
+            'Turnstile (natywny CF7)'=>class_exists('WPCF7_Turnstile') && (bool)WPCF7_Turnstile::get_instance()->is_active()
         );
         echo '<table class="widefat striped" style="max-width:700px"><tbody>';
         foreach ($items as $label=>$ok) echo '<tr><td>'.esc_html($label).'</td><td>'.esc_html($ok?'Dostępny / ustawiony':'Brak lub nieustawiony').'</td></tr>';

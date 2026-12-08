@@ -1921,7 +1921,7 @@
             const token=await new Promise((resolve,reject)=>{
               timer=setTimeout(()=>reject(Error("Weryfikacja antyspamowa wygasła. Spróbuj ponownie.")),120000);
               watch=setInterval(()=>{if(!form.isConnected||!slot.getClientRects().length)reject(Error("Formularz został zamknięty."));},250);
-              widget=ts.render(slot,{sitekey:key,theme:"light",size:"flexible",appearance:"interaction-only","response-field":false,
+              widget=ts.render(slot,{sitekey:key,theme:"light",size:slot.clientWidth<300?"compact":"flexible",appearance:"interaction-only","response-field":false,
                 callback:value=>typeof value==="string"&&value?resolve(value):reject(Error("Brak tokenu weryfikacji.")),
                 "error-callback":()=>reject(Error("Nie udało się przeprowadzić weryfikacji antyspamowej. Spróbuj ponownie.")),
                 "expired-callback":()=>reject(Error("Weryfikacja antyspamowa wygasła. Spróbuj ponownie.")),

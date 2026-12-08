@@ -25,5 +25,17 @@ badConfig=true;await assert.rejects(api.sendToCF7(values),/adres/);assert.equal(
 failPost=true;await assert.rejects(api.sendToCF7(values),/Brak potwierdzenia/);assert.equal(legacyCalls,0);assert.equal(requested.length,7);failPost=false;
 status='spam';await assert.rejects(api.sendToCF7(values),/antyspamowe/);status='mail_sent';await api.sendToCF7(values);
 const legacy=getApi(false);const previous=requested.length;await legacy.sendToCF7(values);assert.equal(legacyCalls,1);assert.equal(requested.length,previous);
-console.log('PASS native CF7 transport contract tests (mocked fetch, no live mail).');
+// Simulated Turnstile: obtain token exactly once, clean up after POST and fail closed on challenge failure.
+let renderCount=0,removeCount=0,slotRemoved=0,challengeMode='success',renderOptions;
+const slot={clientWidth:250,style:{},getClientRects:()=>[{}],remove:()=>slotRemoved++};
+const document={createElement:()=>slot,scripts:[]};
+window.turnstile={render:(element,options)=>{renderCount++;renderOptions=options;queueMicrotask(()=>challengeMode==='success'?options.callback('fresh-token'):options['error-callback']());return 'widget';},remove:()=>removeCount++};
+const secureForm={...form,querySelector:()=>({before:()=>{}})};
+const secureFetch=async(url,options)=>{requested.push({url,options});return {ok:true,json:async()=>options.method==='GET'?{...config,turnstile_sitekey:'public-key'}:{status:'mail_sent'}};};
+const secure=new Function('root','window','document','fetch','FormData','quoteApiMode','q','sendToCF7Legacy','AbortController','setTimeout','clearTimeout','setInterval','clearInterval','let cf7Sending=false;'+js.slice(start,end)+';return {sendToCF7};')(root,window,document,secureFetch,TestFormData,true,()=>secureForm,()=>{legacyCalls++;},AbortController,setTimeout,clearTimeout,setInterval,clearInterval);
+let before=requested.length;await secure.sendToCF7(values);assert.equal(renderCount,1);assert.equal(removeCount,1);assert.equal(slotRemoved,1);assert.equal(renderOptions.size,'compact');assert.equal(requested.length,before+2);assert.equal(requested.at(-1).options.body.get('_wpcf7_turnstile_response'),'fresh-token');
+challengeMode='error';before=requested.length;await assert.rejects(secure.sendToCF7(values),/weryfikacji/);assert.equal(requested.length,before+1);assert.equal(renderCount,2);assert.equal(removeCount,2);assert.equal(slotRemoved,2);
+challengeMode='success';const pending=secure.sendToCF7(values);await assert.rejects(secure.sendToCF7(values),/Trwa wysyłka/);await pending;
+assert.ok(requested.every(x=>!x.url.includes('diagnostic')));
+console.log('PASS native CF7 transport contract tests including simulated Turnstile, cleanup and concurrent submission (mocked fetch, no live mail).');
 })().catch(error=>{console.error(error);process.exitCode=1;});
