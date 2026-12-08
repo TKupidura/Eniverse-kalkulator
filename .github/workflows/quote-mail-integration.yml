@@ -1,0 +1,65 @@
+name: Quote Mail isolated WordPress integration
+on:
+  push:
+    branches: ['quote-mail-2.0']
+  workflow_dispatch:
+jobs:
+  wordpress:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress
+          MYSQL_USER: wp
+          MYSQL_PASSWORD: wp
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      ENIVERSE_REPO: ${{ github.workspace }}
+      ENIVERSE_FIXTURE: ${{ runner.temp }}/eniverse-fixture.json
+      ENIVERSE_TEST_MAIL_LOG: ${{ runner.temp }}/eniverse-test-mails.jsonl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, mbstring, iconv, curl, zip
+          tools: wp-cli
+      - name: Install isolated WordPress and CF7
+        run: |
+          set -euxo pipefail
+          WP="$RUNNER_TEMP/eniverse-wp"
+          mkdir -p "$WP"
+          wp --path="$WP" core download
+          wp --path="$WP" config create --dbname=wordpress --dbuser=wp --dbpass=wp --dbhost=127.0.0.1:3306
+          wp --path="$WP" core install --url=http://127.0.0.1:8080 --title=EniverseTest --admin_user=testadmin --admin_password='Temporary-test-password-2026' --admin_email=admin@example.test --skip-email
+          mkdir -p "$WP/wp-content/mu-plugins"
+          cp tests/wp-mail-capture.php "$WP/wp-content/mu-plugins/eniverse-mail-capture.php"
+          wp --path="$WP" plugin install contact-form-7 --activate
+          cp -r eniverse-quote-mail "$WP/wp-content/plugins/"
+          wp --path="$WP" plugin activate eniverse-quote-mail
+          wp --path="$WP" core version
+          wp --path="$WP" plugin list
+          wp --path="$WP" eval-file tests/wp-fixture.php
+          rm -f "$ENIVERSE_TEST_MAIL_LOG"
+      - name: Real HTTP submission and attachment tests
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:8080 -t "$RUNNER_TEMP/eniverse-wp" >"$RUNNER_TEMP/eniverse-php.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS 'http://127.0.0.1:8080/?rest_route=/' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/wp-cf7-integration.cjs
+      - name: PHP server log on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/eniverse-php.log" || true
