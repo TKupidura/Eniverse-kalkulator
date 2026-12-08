@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const base='http://127.0.0.1:8080',ids=JSON.parse(fs.readFileSync(process.env.ENIVERSE_FIXTURE,'utf8'));
 const records=()=>fs.existsSync(process.env.ENIVERSE_TEST_MAIL_LOG)?fs.readFileSync(process.env.ENIVERSE_TEST_MAIL_LOG,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse):[];
-const get=async(mode)=>{const u=new URL(base);u.searchParams.set('rest_route','/eniverse/v1/quote-config');u.searchParams.set('mode',mode);const r=await fetch(u);assert.equal(r.status,200);return r.json();};
+const get=async(mode)=>{if(process.env.ENIVERSE_ROLLBACK==='1')return {id:ids[mode],feedback:base+'/?rest_route=/contact-form-7/v1/contact-forms/'+ids[mode]+'/feedback',locale:'en_US',cf7_version:process.env.ENIVERSE_CF7_VERSION,turnstile_sitekey:''};const u=new URL(base);u.searchParams.set('rest_route','/eniverse/v1/quote-config');u.searchParams.set('mode',mode);const r=await fetch(u);assert.equal(r.status,200);return r.json();};
 const quote={v:1,billing:'project',package:'One Page',subscription:false,hero:'1 690 zł netto',heroNote:'Strona internetowa wraz z wybranymi dodatkami.',depositNote:'',config:[['Pakiet','One Page']],project:[['Pakiet One Page','1 690 zł netto'],['Łączna wartość projektu','1 690 zł netto','','total']],cyc:[],payments:[['Rozpoczęcie projektu','845 zł netto'],['Uruchomienie strony','845 zł netto']],included:['Strona internetowa'],highlights:[['Pakiet','One Page']]};
 const payload=Buffer.from(JSON.stringify(quote)).toString('base64');
 async function submit(config,values){

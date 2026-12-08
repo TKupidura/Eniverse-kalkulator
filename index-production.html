@@ -35,7 +35,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 
 /* Dedykowany formularz Contact Form 7. */
 </style>
-<link rel="stylesheet" href="/wp-content/eniverse-calculator/websites/calculator.css?v=20261208-38">
+<link rel="stylesheet" href="/wp-content/eniverse-calculator/websites/quote-mail-2/calculator.css?v=20261208-38">
 
 <!-- Style wyłącznie boxów i sekcji ofertowej -->
 <style id="eniverse-boxy-pakietow">
@@ -2841,7 +2841,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
         return;
       }
       root.dataset.pricingStatus = "loaded";
-      loadScript(base + "calculator.js?v=20261208-38-" + encodeURIComponent(requestId), function () {
+      loadScript(base + "quote-mail-2/calculator.js?v=20261208-38-" + encodeURIComponent(requestId), function () {
         if (!root.dataset.eniInitialized) fail("calculator.js nie uruchomił konfiguratora.");
         else if (root.dataset.calculatorBuild !== "20261208-38") {
           root.dataset.pricingStatus = "stale-calculator";
