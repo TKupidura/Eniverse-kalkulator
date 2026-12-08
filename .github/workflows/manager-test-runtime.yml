@@ -16,31 +16,34 @@ jobs:
       - name: Assemble offline integration test runtime
         run: |
           set -euxo pipefail
-          mkdir -p runtime/wordpress runtime/ext runtime/libs
+          mkdir -p runtime/wordpress runtime/ext runtime/libs runtime/bin
           wp --path="$PWD/runtime/wordpress" core download --version=7.1.5
           curl -fLsS https://downloads.wordpress.org/plugin/contact-form-7.6.2.6.zip -o "$RUNNER_TEMP/cf7.zip"
           curl -fLsS https://downloads.wordpress.org/plugin/sqlite-database-integration.latest-stable.zip -o "$RUNNER_TEMP/sqlite.zip"
           unzip -q "$RUNNER_TEMP/cf7.zip" -d runtime/wordpress/wp-content/plugins
           unzip -q "$RUNNER_TEMP/sqlite.zip" -d runtime/wordpress/wp-content/plugins
           cp "$(command -v wp)" runtime/wp-cli.phar
+          PHP_BIN="$(readlink -f "$(command -v php)")"
+          cp "$PHP_BIN" runtime/bin/php
           PHP_EXT="$(php -r 'echo ini_get("extension_dir");')"
-          for name in pdo_sqlite sqlite3 mbstring zip gd curl dom simplexml xml xmlreader xmlwriter mysqli; do
+          for name in pdo pdo_sqlite sqlite3 mbstring zip gd curl dom simplexml xml xmlreader xmlwriter mysqli mysqlnd ctype iconv fileinfo exif tokenizer filter calendar intl openssl Phar phar; do
             if [ -f "$PHP_EXT/$name.so" ]; then
               cp "$PHP_EXT/$name.so" runtime/ext/
             fi
           done
-          for so in runtime/ext/*.so; do
-            ldd "$so" | awk '/=> \/.*\.so/ {print $3}' | while read -r lib; do
-              case "$(basename "$lib")" in libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|libresolv.so.*|libgcc_s.so.*|libstdc++.so.*) continue;; esac
+          for executable in "$PHP_BIN" runtime/ext/*.so; do
+            ldd "$executable" | awk '/=> \/.*\.so/ {print $3} /^[[:space:]]*\/.*ld-linux.*\.so/ {print $1}' | while read -r lib; do
               cp -nL "$lib" "runtime/libs/$(basename "$lib")" || true
             done
           done
+          cp -L /lib64/ld-linux-x86-64.so.2 runtime/bin/ld-linux-x86-64.so.2
+          php -n -m > runtime/builtin-modules.txt
           php -v > runtime/php-version.txt
           php -m >> runtime/php-version.txt
           tar -czf manager-wp-runtime.tar.gz -C runtime .
       - uses: actions/upload-artifact@v4
         with:
-          name: manager-wp-runtime
+          name: manager-wp-runtime-portable
           path: manager-wp-runtime.tar.gz
           retention-days: 7
           if-no-files-found: error
