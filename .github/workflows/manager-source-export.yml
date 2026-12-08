@@ -15,3 +15,5 @@ jobs:
           path: eniverse-quote-mail/*.php
           retention-days: 7
           if-no-files-found: error
+
+# Source export for local integration tests.
