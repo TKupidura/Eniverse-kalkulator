@@ -3191,3 +3191,30 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row-head span{font-size:11px!important;}
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total{gap:7px!important;}
 }
+
+/* 20261209-37: dodatkowa akcja wyboru szablonu poza siatką, obok akcji głównej. */
+:is(#eni-calc,#eni-calc-portal) :is(.ec-foot #ec-template-later,#ec-template-modal .ec-template-footer #ec-template-defer) {
+  appearance:none!important; -webkit-appearance:none!important;
+  display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+  border:1px solid #101010!important; border-radius:6px!important;
+  background:transparent!important; color:#101010!important; box-shadow:none!important;
+  font-family:inherit; font-weight:600; text-align:center; text-transform:none; letter-spacing:normal;
+  cursor:pointer; transition:border-color 200ms ease;
+}
+:is(#eni-calc,#eni-calc-portal) :is(.ec-foot #ec-template-later,#ec-template-modal .ec-template-footer #ec-template-defer):is(:hover,:focus-visible) {
+  border-color:#DD0629!important; background:transparent!important; color:#101010!important;
+}
+:is(#eni-calc,#eni-calc-portal) :is(.ec-foot #ec-template-later,#ec-template-modal .ec-template-footer #ec-template-defer):focus-visible {
+  outline:2px solid #DD0629; outline-offset:3px;
+}
+:is(#eni-calc,#eni-calc-portal) .ec-foot #ec-template-later[hidden] {display:none!important;}
+:is(#eni-calc,#eni-calc-portal) .ec-foot:has(#ec-template-later:not([hidden])) {gap:10px;}
+:is(#eni-calc,#eni-calc-portal) .ec-foot:has(#ec-template-later:not([hidden])) :is(#ec-template-later,#ec-next) {align-self:stretch;}
+:is(#eni-calc,#eni-calc-portal) #ec-template-modal .ec-template-footer #ec-template-defer {
+  min-height:44px; padding:12px 17px; font-size:13px; font-weight:700; line-height:1.4;
+}
+@media(max-width:580px){
+  :is(#eni-calc,#eni-calc-portal) .ec-foot:has(#ec-template-later:not([hidden])) {flex-direction:column; align-items:stretch;}
+  :is(#eni-calc,#eni-calc-portal) .ec-foot:has(#ec-template-later:not([hidden])) :is(#ec-template-later,#ec-next) {width:100%; min-height:44px;}
+  :is(#eni-calc,#eni-calc-portal) #ec-template-modal .ec-template-footer #ec-template-defer {width:100%;}
+}

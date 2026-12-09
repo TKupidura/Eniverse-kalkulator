@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261201-36";
+        root.dataset.calculatorBuild = "20261209-37";
         const production = root.dataset.mode === "production";
         let galleryPortal = null;
         const q = (s) => root.querySelector(s) || galleryPortal?.querySelector(s) || null,
@@ -476,7 +476,7 @@
           if(section.hidden)return;
           const selected=states[current.id].templateId||"";
           q("#ec-template-options").innerHTML =
-            (templateSamples.length?"":'<p class="ec-template-unavailable">Aktualnie brak opublikowanych szablonów. Możesz zaznaczyć „Szablon wybiorę później”.</p>')+
+            (templateSamples.length?"":'<p class="ec-template-unavailable">Aktualnie brak opublikowanych szablonów. Możesz kliknąć „Szablon wybiorę później”.</p>')+
             templateSamples.map(t=>
               '<div class="ec-template-select-card">' +
                 '<label class="ec-template-select-option"><input type="radio" name="ec-template-choice" value="'+t.id+'" '+(selected===t.id?'checked ':'')+'>' +
@@ -485,15 +485,7 @@
                 '<span class="ec-template-select-description">'+escapeTemplateText(t.details)+'</span></span></label>' +
                 '<div class="ec-template-select-actions"><button class="ec-template-preview-action" type="button" data-template-preview="'+t.id+'" aria-label="Zobacz podgląd szablonu '+escapeTemplateText(t.name)+'">Zobacz podgląd</button>'+'</div>' +
               '</div>'
-            ).join('') +
-            '<div class="ec-template-select-card ec-template-select-card--later">' +
-              '<label class="ec-template-select-option">' +
-                '<input type="radio" name="ec-template-choice" value="later" '+(selected==="later"?'checked ':'')+'>' +
-                '<span class="ec-template-select-dot ec-template-select-dot--later" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8M8 17h5"/></svg></span>' +
-                '<span class="ec-template-tile-text"><strong>Szablon wybiorę później</strong><small>Wybór opcjonalny na tym etapie</small>' +
-                '<span class="ec-template-select-description">Możesz pominąć wybór na tym etapie. Formularz zostanie odblokowany.</span></span>' +
-              '</label>' +
-            '</div>';
+            ).join('');
           q("#ec-template-selected").textContent=selected
             ? (selected==="later" ? "Wybrano: szablon wybiorę później." : "Wybrany szablon: "+templateSelectionName(selected))
             : "Nie wskazano jeszcze szablonu ani opcji wyboru później.";
@@ -723,8 +715,6 @@
           const selectedId=states[templateDialogPlanId].templateId;
           const selectedIndex=templateSamples.findIndex(t=>t.id===selectedId);
           showTemplate(selectedIndex>=0?selectedIndex:visibleTemplateIndex);
-          q("#ec-template-defer").classList.toggle("is-selected",selectedId==="later");
-          q("#ec-template-defer").setAttribute("aria-pressed",String(selectedId==="later"));
           q("#ec-template-configure").textContent=
             (!q("#ec-modal-stage").hidden && !q("#ec-final").hidden)
               ? "Wybierz ten szablon i wróć do podsumowania ↗"
@@ -774,12 +764,20 @@
             if(!q("#ec-final").hidden){
               summary(directSummaryMode);
               q("#ec-summary").scrollTop=0;
+            }else if(id==="later"&&wizardStep===0){
+              q("#ec-next").click();
+              q("#ec-next").focus({preventScroll:true});
             }else{
+              clearTemplateRequired();
               q("#ec-template-options input:checked")?.focus();
             }
           }else{
             open(templateDialogPlanId,false,originalOpener);
             renderTemplateSelection();
+            if(id==="later"){
+              q("#ec-next").click();
+              q("#ec-next").focus({preventScroll:true});
+            }
           }
         }
         q("#ec-template-configure").addEventListener("click",()=>{
@@ -1084,7 +1082,7 @@
           const p = current,
             s = states[p.id];
           s.training = +val("ec-training");
-          if(hasTemplateLibrary(p)) s.templateId=q('#ec-template-options input[name="ec-template-choice"]:checked')?.value||"";
+          if(hasTemplateLibrary(p)) s.templateId=q('#ec-template-options input[name="ec-template-choice"]:checked')?.value||(s.templateId==="later"?"later":"");
           s.sections=expansion.dodatkowaSekcja?count("#ec-sections"):0;
           s.pages=expansion.dodatkowaPodstrona?count("#ec-pages"):0;
           s.seo = +val("ec-seo");
@@ -1301,7 +1299,7 @@
           templateSection.innerHTML=
             '<h3>Wybierz szablon swojej strony</h3>'+
             '<p class="ec-muted">Wybierz projekt z biblioteki Eniverse i zobacz pełny podgląd. Wybór szablonu nie zmienia ceny pakietu.</p>'+
-            '<p id="ec-template-required" class="ec-template-required" role="alert" tabindex="-1" hidden>Wybierz szablon lub zaznacz „Szablon wybiorę później”, aby przejść dalej.</p>'+
+            '<p id="ec-template-required" class="ec-template-required" role="alert" tabindex="-1" hidden>Wybierz szablon lub kliknij „Szablon wybiorę później”, aby przejść dalej.</p>'+
             '<div class="ec-template-select-options" id="ec-template-options" role="group" aria-label="Wybór szablonu strony"></div>'+
             '<div class="ec-template-select-footer"><span id="ec-template-selected"></span></div>';
           templatePane.append(templateSection);
@@ -1372,6 +1370,7 @@
             : "Eniverse / Konfigurator strony";
           q("#ec-window .ec-steps").hidden=directOnly;
           q("#ec-window .ec-foot").hidden=directOnly;
+          q("#ec-template-later").hidden=!(withTemplate&&wizardStep===0&&!directOnly);
           q("#ec-next").hidden=last;
           q("#ec-next").textContent=wizardStep===lastIndex-1?"Podsumowanie →":"Dalej →";
           q("#ec-back").hidden=directSummaryMode||wizardStep===0;
@@ -1452,6 +1451,13 @@
           q("#ec-template-options").removeAttribute("aria-invalid");
           q("#ec-template-options").removeAttribute("aria-describedby");
         }
+        q("#ec-template-later").addEventListener("click", () => {
+          if(!hasTemplateLibrary(current)||wizardStep!==0)return;
+          states[current.id].templateId="later";
+          renderTemplateSelection();
+          q("#ec-next").click();
+          q("#ec-next").focus({preventScroll:true});
+        });
         q("#ec-next").addEventListener("click", () => {
           update();
           if(hasTemplateLibrary(current) && wizardStep===0 && !states[current.id].templateId) {
@@ -2142,7 +2148,7 @@
           // przy próbie wysłania, nie przez blokadę przycisku.
           // Stan przycisku w czasie wysyłki kontroluje wyłącznie obsługa submit.
           q("#ec-mini-template-required").hidden=true;
-          q("#ec-mini-template-required").textContent="Aby wysłać zapytanie dotyczące pakietu "+current.name+", wybierz szablon albo zaznacz opcję „Szablon wybiorę później” w galerii.";
+          q("#ec-mini-template-required").textContent="Aby wysłać zapytanie dotyczące pakietu "+current.name+", wybierz szablon albo kliknij „Szablon wybiorę później” w galerii.";
           const templateLine=q("#ec-summary .ec-summary-template-line");
           if(templateLine && hasTemplateLibrary(current) && states[current.id].templateId){
             templateLine.classList.remove("is-invalid");
