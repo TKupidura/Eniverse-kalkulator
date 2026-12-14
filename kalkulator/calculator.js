@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261208-38";
+        root.dataset.calculatorBuild = "20261214-39";
         const production = root.dataset.mode === "production";
         const quoteApiMode = production && root.dataset.quoteTransport === "api";
         let galleryPortal = null;
@@ -473,7 +473,7 @@
           const section=q("#ec-template-section");
           if(!section)return;
           section.hidden=!hasTemplateLibrary(current);
-          q("#ec-template-options").setAttribute("aria-label","Wybór szablonu pakietu "+current.name);
+          q("#ec-template-selection").setAttribute("aria-label","Wybór szablonu pakietu "+current.name);
           if(section.hidden)return;
           const selected=states[current.id].templateId||"";
           q("#ec-template-options").innerHTML =
@@ -486,15 +486,8 @@
                 '<span class="ec-template-select-description">'+escapeTemplateText(t.details)+'</span></span></label>' +
                 '<div class="ec-template-select-actions"><button class="ec-template-preview-action" type="button" data-template-preview="'+t.id+'" aria-label="Zobacz podgląd szablonu '+escapeTemplateText(t.name)+'">Zobacz podgląd</button>'+'</div>' +
               '</div>'
-            ).join('') +
-            '<div class="ec-template-select-card ec-template-select-card--later">' +
-              '<label class="ec-template-select-option">' +
-                '<input type="radio" name="ec-template-choice" value="later" '+(selected==="later"?'checked ':'')+'>' +
-                '<span class="ec-template-select-dot ec-template-select-dot--later" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8M8 17h5"/></svg></span>' +
-                '<span class="ec-template-tile-text"><strong>Szablon wybiorę później</strong><small>Wybór opcjonalny na tym etapie</small>' +
-                '<span class="ec-template-select-description">Możesz pominąć wybór na tym etapie. Formularz zostanie odblokowany.</span></span>' +
-              '</label>' +
-            '</div>';
+            ).join('');
+          q("#ec-template-defer-choice").checked=selected==="later";
           q("#ec-template-selected").textContent=selected
             ? (selected==="later" ? "Wybrano: szablon wybiorę później." : "Wybrany szablon: "+templateSelectionName(selected))
             : "Nie wskazano jeszcze szablonu ani opcji wyboru później.";
@@ -776,7 +769,7 @@
               summary(directSummaryMode);
               q("#ec-summary").scrollTop=0;
             }else{
-              q("#ec-template-options input:checked")?.focus();
+              q("#ec-template-selection input:checked")?.focus();
             }
           }else{
             open(templateDialogPlanId,false,originalOpener);
@@ -1085,7 +1078,7 @@
           const p = current,
             s = states[p.id];
           s.training = +val("ec-training");
-          if(hasTemplateLibrary(p)) s.templateId=q('#ec-template-options input[name="ec-template-choice"]:checked')?.value||"";
+          if(hasTemplateLibrary(p)) s.templateId=q('#ec-template-selection input[name="ec-template-choice"]:checked')?.value||"";
           s.sections=expansion.dodatkowaSekcja?count("#ec-sections"):0;
           s.pages=expansion.dodatkowaPodstrona?count("#ec-pages"):0;
           s.seo = +val("ec-seo");
@@ -1303,7 +1296,14 @@
             '<h3>Wybierz szablon swojej strony</h3>'+
             '<p class="ec-muted">Wybierz projekt z biblioteki Eniverse i zobacz pełny podgląd. Wybór szablonu nie zmienia ceny pakietu.</p>'+
             '<p id="ec-template-required" class="ec-template-required" role="alert" tabindex="-1" hidden>Wybierz szablon lub zaznacz „Szablon wybiorę później”, aby przejść dalej.</p>'+
-            '<div class="ec-template-select-options" id="ec-template-options" role="group" aria-label="Wybór szablonu strony"></div>'+
+            '<div id="ec-template-selection" role="radiogroup" aria-label="Wybór szablonu strony">'+
+              '<div class="ec-template-select-options" id="ec-template-options"></div>'+
+              '<label class="ec-template-defer-box" for="ec-template-defer-choice">'+
+                '<input id="ec-template-defer-choice" type="radio" name="ec-template-choice" value="later" aria-labelledby="ec-template-defer-title" aria-describedby="ec-template-defer-description">'+
+                '<span class="ec-template-defer-copy"><strong id="ec-template-defer-title">Szablon wybiorę później</strong>'+
+                '<small id="ec-template-defer-description">Możesz kontynuować konfigurację i wybrać szablon w późniejszym terminie.</small></span>'+
+              '</label>'+
+            '</div>'+
             '<div class="ec-template-select-footer"><span id="ec-template-selected"></span></div>';
           templatePane.append(templateSection);
 
@@ -1450,16 +1450,16 @@
         q("#ec-close").addEventListener("click", close);
         function clearTemplateRequired() {
           q("#ec-template-required").hidden=true;
-          q("#ec-template-options").removeAttribute("aria-invalid");
-          q("#ec-template-options").removeAttribute("aria-describedby");
+          q("#ec-template-selection").removeAttribute("aria-invalid");
+          q("#ec-template-selection").removeAttribute("aria-describedby");
         }
         q("#ec-next").addEventListener("click", () => {
           update();
           if(hasTemplateLibrary(current) && wizardStep===0 && !states[current.id].templateId) {
             const error=q("#ec-template-required");
             error.hidden=false;
-            q("#ec-template-options").setAttribute("aria-invalid","true");
-            q("#ec-template-options").setAttribute("aria-describedby","ec-template-required");
+            q("#ec-template-selection").setAttribute("aria-invalid","true");
+            q("#ec-template-selection").setAttribute("aria-describedby","ec-template-required");
             error.focus();
             return;
           }
@@ -1482,7 +1482,7 @@
           }
           update();
           // Natychmiastowe odświeżenie podpisu po wyborze szablonu Abonament.
-          if (event.target.closest("#ec-template-options")) {
+          if (event.target.closest("#ec-template-selection")) {
             const id=states[current.id].templateId;
             if(id) clearTemplateRequired();
             q("#ec-template-selected").textContent=id

@@ -2500,7 +2500,7 @@
 
 :is(#eni-calc,#eni-calc-portal) .ec-template-required[hidden] { display:none!important; }
 
-:is(#eni-calc,#eni-calc-portal) #ec-template-options[aria-invalid="true"] .ec-template-select-option { border-color:#e8a2a9; }
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection[aria-invalid="true"] .ec-template-select-option { border-color:#e8a2a9; }
 
 :is(#eni-calc,#eni-calc-portal) .ec-aside #ec-billing-section .ec-promo-price,
 :is(#eni-calc,#eni-calc-portal) .ec-aside #ec-billing-section .ec-tag.ec-promo-price { color:#DD0629; }
@@ -2969,55 +2969,8 @@ dialog#eni-calc-portal::backdrop{background:transparent!important;}
 }
 #eni-calc-portal #ec-window #ec-close svg path,#eni-calc-portal #ec-template-modal #ec-template-close svg path {stroke:#101112!important;fill:none!important;}
 
-/* 20261127-16: odłożenie wyboru jako zwykły kafelek siatki szablonów. */
-:is(#eni-calc,#eni-calc-portal) .ec-pane[data-ec-step="template"] .ec-template-select-card--later {
-  grid-column:auto; min-width:0; align-self:stretch;
-}
-:is(#eni-calc,#eni-calc-portal) .ec-pane[data-ec-step="template"] .ec-template-select-dot--later {
-  display:flex; align-items:center; justify-content:center;
-  background:#f0f2f4; color:#65717c;
-}
-:is(#eni-calc,#eni-calc-portal) .ec-template-select-dot--later svg {
-  display:block; width:24px; height:24px; stroke:currentColor; fill:none;
-}
-
-/* 20261127-17: ostatni kafelek, także dla starszego HTML generowanego przez JS. */
-:is(#eni-calc,#eni-calc-portal) #ec-template-options {
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-}
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > .ec-template-select-card--later,
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > label.ec-template-select-later {
-  grid-column:auto!important;
-  min-width:0;
-  align-self:stretch;
-  border:1px solid #dce3e8!important;
-  border-radius:10px!important;
-  background:#fff!important;
-  box-shadow:none!important;
-}
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > label.ec-template-select-later {
-  display:flex!important;
-  align-items:flex-start!important;
-  justify-content:flex-start!important;
-  gap:10px!important;
-  padding:16px 14px 10px!important;
-  cursor:pointer;
-}
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > label.ec-template-select-later > input {order:0;flex:0 0 auto;}
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > label.ec-template-select-later::before {
-  content:"";
-  display:block;
-  order:1;
-  width:54px;height:60px;flex:0 0 54px;border-radius:6px;
-  background:#f0f2f4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2365717c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M3 9h18M8 14h8M8 17h5'/%3E%3C/svg%3E") center/24px 24px no-repeat;
-}
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > label.ec-template-select-later > span {order:2;min-width:0;}
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > label.ec-template-select-later strong {font-size:17px;line-height:1.2;}
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > label.ec-template-select-later small {font-size:12px;line-height:1.55;}
-:is(#eni-calc,#eni-calc-portal) #ec-template-options > :is(.ec-template-select-card--later,label.ec-template-select-later):has(input:checked) {
-  border-color:#DD0629!important;background:#fff8f8!important;box-shadow:0 0 0 1px #DD0629!important;
-}
+/* Lista rzeczywistych szablonów; opcja późniejszego wyboru jest poza siatką. */
+:is(#eni-calc,#eni-calc-portal) #ec-template-options {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 :is(#eni-calc,#eni-calc-portal) #ec-template-options > .ec-template-unavailable {grid-column:1/-1;}
 @media(max-width:720px){
   :is(#eni-calc,#eni-calc-portal) #ec-template-options {grid-template-columns:1fr!important;}
@@ -3190,4 +3143,73 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row{padding:10px 12px!important;}
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-row-head span{font-size:11px!important;}
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total{gap:7px!important;}
+}
+
+/* 20261214-39: niezależny box wyboru pod przewijaną listą szablonów. */
+:is(#eni-calc,#eni-calc-portal) #ec-config .ec-fields:has(> #ec-mini-template-pane.is-active) {
+  display:flex; flex-direction:column; min-height:0;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-mini-template-pane.is-active,
+:is(#eni-calc,#eni-calc-portal) #ec-template-section:not([hidden]) {
+  display:flex; flex-direction:column; flex:0 1 auto; min-height:0;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-mini-template-pane.is-active {overflow:visible;}
+:is(#eni-calc,#eni-calc-portal) #ec-template-section > :is(h3,p,.ec-template-select-footer) {flex:0 0 auto;}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection {
+  display:flex; flex-direction:column; flex:0 1 auto; gap:12px; min-height:0; min-width:0;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection > #ec-template-options {
+  flex:0 1 auto; min-height:0; max-height:min(480px,42dvh);
+  overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+  scrollbar-width:thin; align-content:start; margin:14px 0 0; padding:2px 3px 3px 2px;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection > #ec-template-options:not(:empty) {min-height:90px;}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection > label.ec-template-defer-box {
+  display:flex!important; align-items:center!important; justify-content:flex-start!important;
+  flex:0 0 auto; gap:12px; width:100%; min-width:0; box-sizing:border-box;
+  margin:0!important; padding:17px 16px!important; border:1px solid #D5D5D5!important;
+  border-radius:8px; background:#F9FAFC!important; color:#101010!important;
+  cursor:pointer; text-align:left; white-space:normal;
+  transition:border-color .2s,background-color .2s;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection > label.ec-template-defer-box:hover {
+  border-color:#DD0629!important;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection > label.ec-template-defer-box:has(input:checked) {
+  border-color:#DD0629!important; background:#FFF5F6!important;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection[aria-invalid="true"] > label.ec-template-defer-box:not(:has(input:checked)) {
+  border-color:#e8a2a9!important;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-defer-choice {
+  appearance:none!important; -webkit-appearance:none!important;
+  display:block!important; position:static!important; opacity:1!important; visibility:visible!important;
+  width:20px!important; height:20px!important; min-width:20px; min-height:20px;
+  flex:0 0 20px; margin:0!important; padding:0!important; box-sizing:border-box;
+  border:1px solid #AAAAAA!important; border-radius:50%!important; background:#FFFFFF!important;
+  cursor:pointer; box-shadow:none!important;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-defer-choice:checked {
+  border-color:#DD0629!important; background:radial-gradient(circle,#DD0629 0 5px,#FFFFFF 5.5px)!important;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-defer-choice:focus-visible {outline:2px solid #DD0629;outline-offset:3px;}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection .ec-template-defer-copy {
+  display:flex; flex:1 1 auto; flex-direction:column; gap:4px; min-width:0;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection .ec-template-defer-copy strong {
+  display:block; font-size:15px; font-weight:600; line-height:1.35; color:#101010;
+}
+:is(#eni-calc,#eni-calc-portal) #ec-template-selection .ec-template-defer-copy small {
+  display:block; font-size:13px; font-weight:400; line-height:1.5; color:#666666;
+}
+@media(max-width:720px) {
+  :is(#eni-calc,#eni-calc-portal) #ec-template-selection {gap:10px;}
+  :is(#eni-calc,#eni-calc-portal) #ec-template-selection > #ec-template-options {max-height:36dvh;}
+  :is(#eni-calc,#eni-calc-portal) #ec-template-selection > label.ec-template-defer-box {padding:13px 12px!important;}
+  :is(#eni-calc,#eni-calc-portal) #ec-template-selection .ec-template-defer-copy small {font-size:12px;}
+}
+@media(max-height:500px) {
+  :is(#eni-calc,#eni-calc-portal) #ec-mini-template-pane.is-active,
+  :is(#eni-calc,#eni-calc-portal) #ec-template-section:not([hidden]),
+  :is(#eni-calc,#eni-calc-portal) #ec-template-selection {flex-shrink:0;}
 }
