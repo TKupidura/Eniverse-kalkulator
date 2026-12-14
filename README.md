@@ -1,6 +1,6 @@
 # Eniverse — kalkulator stron WWW
 
-Aktualna wersja: **20261214-40**. Gałąź `main` jest jedynym źródłem bieżącego kodu. Starsze wersje pozostają w historii Git; nie używaj ich jako podstawy aktualizacji.
+Aktualna wersja: **20261214-41**. Gałąź `main` jest jedynym źródłem bieżącego kodu. Starsze wersje pozostają w historii Git; nie używaj ich jako podstawy aktualizacji.
 
 ## Struktura
 
@@ -21,7 +21,7 @@ Produkcja pobiera konfigurację zapytania/PDF z `/wp-json/eniverse/v1/quote-conf
 
 Docelowe publiczne adresy: `https://szablony.eniverse.pl/SLUG/`. Układ serwera: `szablony/SLUG/index.html` oraz pliki i zasoby projektu. Prywatne dane Managera: `.szablony-private/` (nie publikować). Publiczne identyfikatory płaskich projektów w kalkulatorze wynikają ze slugu adresu. Dotychczasowy identyfikator WordPressa pozostaje mechanizmem zgodności dla starszych rekordów bez płaskiego URL; nie tworzy katalogu. Nie zmieniaj ręcznie tokenów ochronnych, hashy integralności ani metadanych wtyczki. Migrację starych projektów wykonuje Manager po weryfikacji danych na serwerze. Demo lokalne ma czytelne identyfikatory `demo-...` i nie jest używane w produkcji.
 
-W kroku wyboru szablonu dla Abonamentu i Start box „Szablon wybiorę później” znajduje się pod osobną przewijaną listą. Zachowuje wartość `later` i walidację, nie przełącza kroku automatycznie.
+W kroku wyboru szablonu dla Abonamentu i Start box „Szablon wybiorę później” znajduje się pod osobną przewijaną listą. Zachowuje wartość `later` i walidację, nie przełącza kroku automatycznie. Wariant A: 16 px przerwy nad boxem, większy obszar listy, pełna wysokość rzędów i brak dodatkowego separatora oraz podpisu pod boxem.
 
 ## Aktualizacja produkcji
 
@@ -34,4 +34,4 @@ W kroku wyboru szablonu dla Abonamentu i Start box „Szablon wybiorę później
 
 ## Kontrola wersji
 
-Wersja 20261214-40: konsolidacja kodu produkcyjnego z wersji 39, aktualizacja demonstracji, czytelne identyfikatory, usunięcie nieużywanego transportu legacy i dokumentacji dawnych wtyczek. Ceny z repozytorium nie zostały zmienione. Sprawdzono składnię JS oraz normalizację przykładowych rekordów katalogu. Test rzeczywistej instalacji WordPress/Elementor, plików FTP, SMTP i Turnstile wymaga środowiska produkcyjnego lub stagingowego.
+Wersja 20261214-41: wariant A kroku wyboru szablonu, większy obszar listy bez ściskania kafli i usunięcie powtórzonej informacji o wyborze. Wersja 20261214-40: konsolidacja kodu produkcyjnego z wersji 39, aktualizacja demonstracji, czytelne identyfikatory, usunięcie nieużywanego transportu legacy i dokumentacji dawnych wtyczek. Ceny z repozytorium nie zostały zmienione. Sprawdzono składnię JS oraz normalizację przykładowych rekordów katalogu. Test rzeczywistej instalacji WordPress/Elementor, plików FTP, SMTP i Turnstile wymaga środowiska produkcyjnego lub stagingowego.

@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261214-40";
+        root.dataset.calculatorBuild = "20261214-41";
         const production = root.dataset.mode === "production";
         const quoteApiMode = production && root.dataset.quoteTransport === "api";
         let galleryPortal = null;
@@ -520,9 +520,6 @@
               '</div>'
             ).join('');
           q("#ec-template-defer-choice").checked=selected==="later";
-          q("#ec-template-selected").textContent=selected
-            ? (selected==="later" ? "Wybrano: szablon wybiorę później." : "Wybrany szablon: "+templateSelectionName(selected))
-            : "Nie wskazano jeszcze szablonu ani opcji wyboru później.";
         }
         let templateOpener=null, templatePreviousScroll=false, templateDialogPlanId="mini";
         let templatesStatus = "loading", templatesError = "", templatesRequest = null;
@@ -1326,8 +1323,7 @@
                 '<span class="ec-template-defer-copy"><strong id="ec-template-defer-title">Szablon wybiorę później</strong>'+
                 '<small id="ec-template-defer-description">Możesz kontynuować konfigurację i wybrać szablon w późniejszym terminie.</small></span>'+
               '</label>'+
-            '</div>'+
-            '<div class="ec-template-select-footer"><span id="ec-template-selected"></span></div>';
+            '</div>';
           templatePane.append(templateSection);
 
           const lang = document.createElement("section");
@@ -1504,13 +1500,9 @@
             return;
           }
           update();
-          // Natychmiastowe odświeżenie podpisu po wyborze szablonu Abonament.
-          if (event.target.closest("#ec-template-selection")) {
-            const id=states[current.id].templateId;
-            if(id) clearTemplateRequired();
-            q("#ec-template-selected").textContent=id
-              ? "Wybrany szablon: "+templateSelectionName(id)
-              : "Nie wybrano jeszcze szablonu ani opcji wyboru później.";
+          // Wybranie dowolnej opcji usuwa komunikat walidacyjny.
+          if(event.target.matches('input[name="ec-template-choice"]') && event.target.closest("#ec-template-selection") && states[current.id].templateId) {
+            clearTemplateRequired();
           }
           // Aktualizacja list po zmianie języka lub stanu przełącznika.
           if (event.target.closest("#ec-language-rows")||event.target.name==="ec-billing") renderLanguages();
