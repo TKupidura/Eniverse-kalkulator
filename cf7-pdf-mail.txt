@@ -1,9 +1,0 @@
-PDF Lead — Mail dla agencji, wtyczka 1.3.4.
-Zachowaj dotychczasowe adresy, nadawcę, nagłówki, HTML i ustawienia wysyłki.
-Opcjonalny temat bez nazwy pakietu: [NOWY LEAD – PDF] [client_name]
-Dotychczasowy blok z markerem ENIVERSE_PDF_AGENCY_V1 nadal działa. Wtyczka zastępuje treść krótkim ostylowanym powiadomieniem i automatycznie dołącza PDF. Nie trzeba zmieniać ustawień CF7.
-
-ENIVERSE_PDF_AGENCY_V1
-<p>Klient [client_name] wygenerował wycenę za pomocą kalkulatora Eniverse i skorzystał z opcji otrzymania pliku PDF.</p>
-<p>E-mail: [client_email]<br>Telefon: [client_phone]</p>
-<p>Pełna wycena znajduje się w załączniku.</p>
