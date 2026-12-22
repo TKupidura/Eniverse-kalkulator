@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261222-42";
+        root.dataset.calculatorBuild = "20261222-43";
         const production = root.dataset.mode === "production";
         const quoteApiMode = production && root.dataset.quoteTransport === "api";
         let galleryPortal = null;
@@ -1211,7 +1211,7 @@
           if(a.annual)later.push(r("Usługi roczne",rateMoney(a.annual,"rocznie"),"Odnowienie po roku"));
           if(b.plan&&!b.plan.annual&&b.plan.count>1&&a.monthly)later.push(compactSum("Łącznie miesięcznie podczas obowiązywania rat",rateMoney((b.plan.count===2?b.plan.last:b.plan.regular)+a.monthly,"miesiecznie"),b.plan.count>2&&b.plan.last!==b.plan.regular?"Ostatnia płatność: "+compactMoney(money(b.plan.last+a.monthly)):""));
           if(later.length)blocks.push(stage("Kolejne okresy rozliczeniowe",later.join("")));
-          return '<section class="ec-compact-payments"><h4>Twój harmonogram płatności</h4>'+blocks.join("")+'</section>';
+          return '<section class="ec-compact-payments"><span class="ec-subsection-title">Twój harmonogram płatności</span>'+blocks.join("")+'</section>';
         }
         // Allocate the actual monthly add-on portion across selected items.
         // Cumulative allocation keeps the displayed lines equal to the charged rate.
@@ -1247,11 +1247,11 @@
           const addonRows=monthlyMode?monthlyAddonRows(a,b).map(x=>r(x[0],x[1])).join(""):a.items.map(x=>r(x[0],money(x[2]),x[4]>0?x[4]+" × "+money(x[5]):"")).join("");
           const promotion=p.recurring&&b.plan.annual?' <del>'+escapeTemplateText(compactMoney(money(contractBase("annual",true))))+'</del>':"";
           const baseRow=promotion?'<div class="ec-compact-row"><span>Pakiet '+escapeTemplateText(p.name)+'</span><span class="ec-compact-value">'+promotion+' <strong class="ec-compact-accent">'+escapeTemplateText(compactMoney(money(base)))+'</strong><small>Cena promocyjna</small></span></div>':r("Pakiet "+p.name,monthlyMode?rateMoney(b.plan.baseFirst,"miesiecznie"):money(base));
-          const project='<section class="ec-compact-card"><h4>'+(monthlyMode?"Miesięczna wartość pakietu i dodatków":p.recurring?"Wartość pakietu i dodatków":"Wartość projektu")+'</h4>'+billingSwitch+baseRow+r("Wybrane dodatki",monthlyMode?rateMoney(b.plan.extraPart,"miesiecznie"):money(a.extra))+
+          const project='<section class="ec-compact-card"><span class="ec-subsection-title">'+(monthlyMode?"Miesięczna wartość pakietu i dodatków":p.recurring?"Wartość pakietu i dodatków":"Wartość projektu")+'</span>'+billingSwitch+baseRow+r("Wybrane dodatki",monthlyMode?rateMoney(b.plan.extraPart,"miesiecznie"):money(a.extra))+
             (a.items.length?compactDetails("ec-summary-addons","Zobacz szczegółową wycenę ("+a.items.length+")",addonRows,opened("ec-summary-addons")):"")+
             (monthlyMode?compactSum("Rata pakietu i dodatków",rateMoney(b.plan.regular,"miesiecznie"),monthlyRateDetail(b.plan)):compactSum(p.recurring?"Łącznie za "+contractPeriod:"Łączna wartość projektu",money(b.principal)))+'</section>';
           const serviceRows=a.recurringItems.map(x=>r(x[0],rateMoney(x[2],x[3]),x[4]>0?x[4]+" × "+rateMoney(x[5],x[3]):"")).join("");
-          const services=a.recurringItems.length?'<section class="ec-compact-card"><h4>Wybrane usługi cykliczne i dodatkowe</h4>'+serviceRows+
+          const services=a.recurringItems.length?'<section class="ec-compact-card"><span class="ec-subsection-title">Wybrane usługi cykliczne i dodatkowe</span>'+serviceRows+
             '<div class="ec-compact-fees">'+(a.monthly?compactSum("Łącznie miesięcznie",rateMoney(a.monthly,"miesiecznie")):"")+(a.annual?compactSum("Łącznie rocznie",rateMoney(a.annual,"rocznie")):"")+(a.otherInitial?compactSum("Jednorazowo przy uruchomieniu",money(a.otherInitial)):"")+'</div><p class="ec-compact-note">Usługi rozliczane od uruchomienia strony.</p></section>':"";
           const link=directSummaryMode?'<div class="ec-direct-summary-switch"><span class="ec-direct-summary-prompt">Potrzebujesz skonfigurować pakiet?</span> <button type="button" id="ec-direct-summary-configure" class="ec-direct-summary-configure">Przejdź do konfiguratora ↗</button></div>':"";
           holder.classList.add("ec-compact-summary");
@@ -1289,12 +1289,14 @@
           const scope = q("#ec-scope");
           scope.before(bundle);
           const included = document.createElement("div");
-          const title = document.createElement("h4");
+          const title = document.createElement("span");
+          title.className = "ec-subsection-title";
           title.textContent = "Elementy zawarte w pakiecie";
           included.append(title,scope);
           bundle.append(included);
           const extras = document.createElement("div");
-          const extrasTitle = document.createElement("h4");
+          const extrasTitle = document.createElement("span");
+          extrasTitle.className = "ec-subsection-title";
           extrasTitle.textContent = "Dodatki do projektu";
           const toggles = document.createElement("div");
           toggles.id = "ec-addons";
@@ -1736,7 +1738,7 @@
         }
         let pdfSending=false;
         function pdfLeadMarkup(){
-          return '<section id="ec-pdf-lead" class="ec-pdf-lead" hidden><div class="ec-pdf-lead-inner"><div id="ec-pdf-intro"><h4>Wyślij wycenę na swój e-mail</h4><p>Uzupełnij dane kontaktowe, a otrzymasz wycenę w formacie PDF. Oferta jest ważna przez 30 dni.</p></div><form id="ec-pdf-form"><label for="ec-pdf-name">Imię i nazwisko *</label><input id="ec-pdf-name" name="pdf_name" autocomplete="name" maxlength="160" required placeholder="Jan Kowalski"><label for="ec-pdf-email">Adres e-mail *</label><input id="ec-pdf-email" name="pdf_email" type="email" autocomplete="email" maxlength="254" required placeholder="twoj@email.pl"><label for="ec-pdf-phone">Numer telefonu *</label><input id="ec-pdf-phone" name="pdf_phone" type="tel" autocomplete="tel" maxlength="40" required placeholder="+48 000 000 000"><label class="ec-pdf-privacy" for="ec-pdf-privacy"><input id="ec-pdf-privacy" type="checkbox" required><span>Potwierdzam zapoznanie się z informacjami o przetwarzaniu danych osobowych. * <a href="https://eniverse.pl/polityka-prywatnosci/" target="_blank" rel="noopener noreferrer">Polityka prywatności</a></span></label><button type="submit" class="ec-pdf-send">Otrzymaj wycenę</button><p class="ec-compact-note">Otrzymanie wyceny nie zobowiązuje do zakupu.</p></form><p id="ec-pdf-status" role="status" aria-live="polite" hidden></p></div></section>';
+          return '<section id="ec-pdf-lead" class="ec-pdf-lead" hidden><div class="ec-pdf-lead-inner"><div id="ec-pdf-intro"><span class="ec-subsection-title">Wyślij wycenę na swój e-mail</span><p>Uzupełnij dane kontaktowe, a otrzymasz wycenę w formacie PDF. Oferta jest ważna przez 30 dni.</p></div><form id="ec-pdf-form"><label for="ec-pdf-name">Imię i nazwisko *</label><input id="ec-pdf-name" name="pdf_name" autocomplete="name" maxlength="160" required placeholder="Jan Kowalski"><label for="ec-pdf-email">Adres e-mail *</label><input id="ec-pdf-email" name="pdf_email" type="email" autocomplete="email" maxlength="254" required placeholder="twoj@email.pl"><label for="ec-pdf-phone">Numer telefonu *</label><input id="ec-pdf-phone" name="pdf_phone" type="tel" autocomplete="tel" maxlength="40" required placeholder="+48 000 000 000"><label class="ec-pdf-privacy" for="ec-pdf-privacy"><input id="ec-pdf-privacy" type="checkbox" required><span>Potwierdzam zapoznanie się z informacjami o przetwarzaniu danych osobowych. * <a href="https://eniverse.pl/polityka-prywatnosci/" target="_blank" rel="noopener noreferrer">Polityka prywatności</a></span></label><button type="submit" class="ec-pdf-send">Otrzymaj wycenę</button><p class="ec-compact-note">Otrzymanie wyceny nie zobowiązuje do zakupu.</p></form><p id="ec-pdf-status" role="status" aria-live="polite" hidden></p></div></section>';
         }
         // Reveal the whole panel inside the scrolling summary, not just its first field.
         function revealPdfLead(panel,reduce){

@@ -1,6 +1,6 @@
 # Eniverse — kalkulator stron WWW
 
-Aktualna wersja: **20261222-42**. Gałąź `main` jest jedynym źródłem bieżącego kodu. Starsze wersje pozostają w historii Git; nie używaj ich jako podstawy aktualizacji.
+Aktualna wersja: **20261222-43**. Gałąź `main` jest jedynym źródłem bieżącego kodu. Starsze wersje pozostają w historii Git; nie używaj ich jako podstawy aktualizacji.
 
 ## Struktura
 
@@ -34,4 +34,4 @@ W kroku wyboru szablonu dla Abonamentu i Start box „Szablon wybiorę później
 
 ## Kontrola wersji
 
-Wersja 20261222-42: uporządkowanie hierarchii nagłówków cennika i zamiana nazw sekcji konfiguratora H3 na span z zachowaniem typografii. Wersja 20261214-41: wariant A kroku wyboru szablonu, większy obszar listy bez ściskania kafli i usunięcie powtórzonej informacji o wyborze. Wersja 20261214-40: konsolidacja kodu produkcyjnego z wersji 39, aktualizacja demonstracji, czytelne identyfikatory, usunięcie nieużywanego transportu legacy i dokumentacji dawnych wtyczek. Ceny z repozytorium nie zostały zmienione. Sprawdzono składnię JS oraz normalizację przykładowych rekordów katalogu. Test rzeczywistej instalacji WordPress/Elementor, plików FTP, SMTP i Turnstile wymaga środowiska produkcyjnego lub stagingowego.
+Wersja 20261222-43: nazwy pakietów H3, etykiety H4 konfiguratora jako span oraz czarne, pogrubione tytuły sekcji. Wersja 20261222-42: uporządkowanie hierarchii nagłówków cennika i zamiana nazw sekcji konfiguratora H3 na span z zachowaniem typografii. Wersja 20261214-41: wariant A kroku wyboru szablonu, większy obszar listy bez ściskania kafli i usunięcie powtórzonej informacji o wyborze. Wersja 20261214-40: konsolidacja kodu produkcyjnego z wersji 39, aktualizacja demonstracji, czytelne identyfikatory, usunięcie nieużywanego transportu legacy i dokumentacji dawnych wtyczek. Ceny z repozytorium nie zostały zmienione. Sprawdzono składnię JS oraz normalizację przykładowych rekordów katalogu. Test rzeczywistej instalacji WordPress/Elementor, plików FTP, SMTP i Turnstile wymaga środowiska produkcyjnego lub stagingowego.

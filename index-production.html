@@ -35,7 +35,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 
 /* Dedykowany formularz Contact Form 7. */
 </style>
-<link rel="stylesheet" href="/wp-content/eniverse-calculator/websites/calculator.css?v=20261222-42">
+<link rel="stylesheet" href="/wp-content/eniverse-calculator/websites/calculator.css?v=20261222-43">
 
 <!-- Style wyłącznie boxów i sekcji ofertowej -->
 <style id="eniverse-boxy-pakietow">
@@ -115,7 +115,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
         min-width: 0;
       }
 
-#eni-calc .ec-package h2 {
+#eni-calc .ec-package :is(h2,h3)[data-card-name] {
         font-size: 25px;
         margin: 7px 0 0;
       }
@@ -201,7 +201,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
           padding: 18px 12px;
         }
 
-#eni-calc .ec-package h2 {
+#eni-calc .ec-package :is(h2,h3)[data-card-name] {
           font-size: 22px;
         }
 
@@ -264,7 +264,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 
 #eni-calc .ec-package { position:relative; background:#fff; border:1px solid #d9dfe4; border-radius:9px; padding:23px 24px 24px; margin:0; max-width:none; display:flex; flex-direction:column; min-width:0; min-height:var(--ec-equal-card-height, 0px); color:#121414; }
 
-#eni-calc .ec-package h2 { font-size:29px; font-weight:500; letter-spacing:-.045em; margin:10px 0 10px; line-height:1.12; color:inherit; }
+#eni-calc .ec-package :is(h2,h3)[data-card-name] { font-size:29px; font-weight:500; letter-spacing:-.045em; margin:10px 0 10px; line-height:1.12; color:inherit; }
 
 #eni-calc .ec-package h3 { font-size:18px; letter-spacing:-.035em; font-weight:500; margin:7px 0 5px; color:inherit; }
 
@@ -508,7 +508,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 
 #eni-calc .ec-packages-overview .ec-card-header { min-height:150px; }
 
-#eni-calc .ec-packages-overview .ec-package h2 { font-size:clamp(23px,1.65vw,29px); }
+#eni-calc .ec-packages-overview .ec-package :is(h2,h3)[data-card-name] { font-size:clamp(23px,1.65vw,29px); }
 
 #eni-calc .ec-packages-overview .ec-card-description { font-size:13px; }
 
@@ -1070,7 +1070,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
         min-height:0;
       }
 
-#eni-calc .ec-package--abo .ec-card-header h2 {
+#eni-calc .ec-package--abo .ec-card-header :is(h2,h3)[data-card-name] {
         font-size:clamp(33px,3vw,41px);
         margin:9px 0 12px;
         font-weight:600;
@@ -1218,7 +1218,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 
 #eni-calc .ec-package--abo .ec-card-actions {margin-top:4px;}
 
-#eni-calc .ec-package--abo .ec-card-header h2 {font-size:34px;}
+#eni-calc .ec-package--abo .ec-card-header :is(h2,h3)[data-card-name] {font-size:34px;}
 }
 
 /* Czytelniejsza typografia wszystkich pięciu kart cennika. */
@@ -1338,9 +1338,9 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 
 #eni-calc .ec-packages-overview .ec-package { border-radius:8px; box-shadow:0 12px 38px #19212904; }
 
-#eni-calc .ec-packages-overview .ec-package .ec-card-header h2 { font-size:29px; font-weight:500; letter-spacing:-.045em; line-height:1.15; }
+#eni-calc .ec-packages-overview .ec-package .ec-card-header :is(h2,h3)[data-card-name] { font-size:29px; font-weight:500; letter-spacing:-.045em; line-height:1.15; }
 
-#eni-calc .ec-packages-overview .ec-package.ec-package--abo .ec-card-header h2 { font-size:clamp(32px,3vw,41px); }
+#eni-calc .ec-packages-overview .ec-package.ec-package--abo .ec-card-header :is(h2,h3)[data-card-name] { font-size:clamp(32px,3vw,41px); }
 
 #eni-calc .ec-packages-overview .ec-package .ec-kicker { font-size:12px; font-weight:600; letter-spacing:.08em; line-height:1.6; }
 
@@ -1387,7 +1387,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 #eni-calc .ec-package .ec-features .ec-card-details > summary strong { font-weight:600; }
 
 @media(max-width:650px) {
-#eni-calc .ec-packages-overview .ec-package .ec-card-header h2 { font-size:28px; }
+#eni-calc .ec-packages-overview .ec-package .ec-card-header :is(h2,h3)[data-card-name] { font-size:28px; }
 
 #eni-calc .ec-packages-overview .ec-package .ec-card-description { font-size:14px; }
 }
@@ -1405,7 +1405,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 
 #eni-calc #ec-catalog .ec-featured-badge {right:18px;top:-14px;font-size:11px;line-height:1.45;font-weight:600;padding:6px 9px;border-radius:4px;background:#DD0629;}
 
-#eni-calc #ec-catalog .ec-package .ec-card-header h2 {font-size:29px;font-weight:500;letter-spacing:-.045em;line-height:1.15;margin:10px 0 0;color:inherit;}
+#eni-calc #ec-catalog .ec-package .ec-card-header :is(h2,h3)[data-card-name] {font-family:inherit;font-size:29px;font-weight:500;letter-spacing:-.045em;line-height:1.15;margin:10px 0 0;color:inherit;}
 
 #eni-calc #ec-catalog .ec-package .ec-kicker {display:block;font-size:12px;line-height:1.6;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ec-muted);}
 
@@ -2132,7 +2132,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total{gap:7px!important;}
 }
 </style>
-    <div id="eni-calc" data-build="20261222-42" data-mode="production" data-quote-transport="api" data-quote-api="/wp-json/eniverse/v1/quote-config" data-templates-api="https://eniverse.pl/wp-json/eniverse/v1/templates">
+    <div id="eni-calc" data-build="20261222-43" data-mode="production" data-quote-transport="api" data-quote-api="/wp-json/eniverse/v1/quote-config" data-templates-api="https://eniverse.pl/wp-json/eniverse/v1/templates">
       <div class="ec-page ec-preview-page" id="ec-demo-page">
         <section id="ec-catalog" aria-label="Cennik Eniverse — podgląd">
           <div class="ec-preview-heading">
@@ -2198,7 +2198,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
     data-scope-days="5">
             
             
-            <div class="ec-card-header"><span class="ec-kicker">STRONA NA DOBRY POCZĄTEK</span><h2 id="ec-plan-start" data-card-name>Start</h2><p class="ec-card-description">Dla małej działalności, która potrzebuje strony WordPress do samodzielnej edycji.</p></div>
+            <div class="ec-card-header"><span class="ec-kicker">STRONA NA DOBRY POCZĄTEK</span><h3 id="ec-plan-start" data-card-name>Start</h3><p class="ec-card-description">Dla małej działalności, która potrzebuje strony WordPress do samodzielnej edycji.</p></div>
             <div class="ec-card-budget"><div class="ec-card-price"><small>od</small><strong data-card-field="price"></strong><span data-card-unit="price">zł netto</span></div><p class="ec-muted">Realizacja na szablonie WordPress</p></div>
             
             <div class="ec-project-scale"><div class="ec-project-page" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><p class="ec-project-scale-title">Strona z szablonu · do 5 sekcji</p><p>Np. Hero, O nas, Oferta, Opinie i Kontakt.</p><button type="button" class="ec-template-launch ec-interactive" data-templates-open data-template-plan="start" aria-haspopup="dialog">Przejrzyj szablony Start <span aria-hidden="true">↗</span></button></div>
@@ -2229,7 +2229,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
     data-scope-days="7">
             
             
-            <div class="ec-card-header"><span class="ec-kicker">PROSTA OBECNOŚĆ W SIECI</span><h2 id="ec-plan-one" data-card-name>One Page</h2><p class="ec-card-description">Dla freelancera i mikrofirmy. Przedstaw ofertę jasno, na jednej przewijanej stronie.</p></div>
+            <div class="ec-card-header"><span class="ec-kicker">PROSTA OBECNOŚĆ W SIECI</span><h3 id="ec-plan-one" data-card-name>One Page</h3><p class="ec-card-description">Dla freelancera i mikrofirmy. Przedstaw ofertę jasno, na jednej przewijanej stronie.</p></div>
             <div class="ec-card-budget"><div class="ec-card-price"><small>od</small><strong data-card-field="price"></strong><span data-card-unit="price">zł netto</span></div><p class="ec-muted">Realizacja na szablonie WordPress</p></div>
             
             <div class="ec-project-scale"><div class="ec-project-page" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><p class="ec-project-scale-title">Strona główna do 5 sekcji</p><p>Hero, O nas, Oferta, Opinie, Kontakt</p></div>
@@ -2270,7 +2270,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
     data-scope-days="10">
             <div class="ec-featured-badge">Dla rozwijających się firm</div>
             
-            <div class="ec-card-header"><span class="ec-kicker">WIĘCEJ MIEJSCA NA OFERTĘ</span><h2 id="ec-plan-wiz" data-card-name>Wizytówka</h2><p class="ec-card-description">Dla małej firmy, która potrzebuje kilku podstron na usługi, realizacje i kontakt.</p></div>
+            <div class="ec-card-header"><span class="ec-kicker">WIĘCEJ MIEJSCA NA OFERTĘ</span><h3 id="ec-plan-wiz" data-card-name>Wizytówka</h3><p class="ec-card-description">Dla małej firmy, która potrzebuje kilku podstron na usługi, realizacje i kontakt.</p></div>
             <div class="ec-card-budget"><div class="ec-card-price"><small>od</small><strong data-card-field="price"></strong><span data-card-unit="price">zł netto</span></div><p class="ec-muted">Realizacja na szablonie WordPress</p></div>
             
             <div class="ec-project-scale"><div class="ec-project-tiles ec-project-tiles--single" aria-hidden="true"><i class="is-active"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><p class="ec-project-scale-title">Do 5 podstron</p><p></p></div>
@@ -2312,7 +2312,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
     data-scope-days="14">
             
             
-            <div class="ec-card-header"><span class="ec-kicker">PEŁNA PREZENTACJA FIRMY</span><h2 id="ec-plan-firm" data-card-name>Strona firmowa</h2><p class="ec-card-description">Dla firmy z rozbudowaną ofertą. Miejsce na usługi, realizacje i regularne publikacje.</p></div>
+            <div class="ec-card-header"><span class="ec-kicker">PEŁNA PREZENTACJA FIRMY</span><h3 id="ec-plan-firm" data-card-name>Strona firmowa</h3><p class="ec-card-description">Dla firmy z rozbudowaną ofertą. Miejsce na usługi, realizacje i regularne publikacje.</p></div>
             <div class="ec-card-budget"><div class="ec-card-price"><small>od</small><strong data-card-field="price"></strong><span data-card-unit="price">zł netto</span></div><p class="ec-muted">Realizacja na szablonie WordPress</p></div>
             
             <div class="ec-project-scale"><div class="ec-project-tiles " aria-hidden="true"><i class="is-active"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div><p class="ec-project-scale-title">Do 10 podstron</p><p></p></div>
@@ -2535,7 +2535,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
                     aria-label="Wariant SEO"
                   ></div>
                   <div class="ec-seo-services">
-                    <h4>Dodatkowe usługi SEO i reklamy</h4>
+                    <span class="ec-subsection-title">Dodatkowe usługi SEO i reklamy</span>
                     <p class="ec-muted">Zaznacz wybrane usługi. Ich ceny zostaną doliczone do projektu.</p>
                     <div class="ec-seo-extra-grid" id="ec-seo-extras" role="group" aria-label="Dodatkowe usługi SEO"></div>
                     
@@ -2801,17 +2801,17 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
     window.ENIVERSE_CENNIK = undefined;
     var requestId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     root.dataset.pricingRequest = requestId;
-    loadScript(base + "pricing.js?v=20261222-42-" + encodeURIComponent(requestId), function () {
+    loadScript(base + "pricing.js?v=20261222-43-" + encodeURIComponent(requestId), function () {
       if (!window.ENIVERSE_CENNIK || !Array.isArray(window.ENIVERSE_CENNIK.pakiety)) {
         fail("pricing.js nie zawiera poprawnego obiektu ENIVERSE_CENNIK.");
         return;
       }
       root.dataset.pricingStatus = "loaded";
-      loadScript(base + "calculator.js?v=20261222-42-" + encodeURIComponent(requestId), function () {
+      loadScript(base + "calculator.js?v=20261222-43-" + encodeURIComponent(requestId), function () {
         if (!root.dataset.eniInitialized) fail("calculator.js nie uruchomił konfiguratora.");
-        else if (root.dataset.calculatorBuild !== "20261222-42") {
+        else if (root.dataset.calculatorBuild !== "20261222-43") {
           root.dataset.pricingStatus = "stale-calculator";
-          console.error("Eniverse: wczytano starszy calculator.js. Oczekiwano 20261222-42, otrzymano:", root.dataset.calculatorBuild);
+          console.error("Eniverse: wczytano starszy calculator.js. Oczekiwano 20261222-43, otrzymano:", root.dataset.calculatorBuild);
         }
       }, function () { fail("Nie udało się pobrać calculator.js."); });
     }, function () { fail("Nie udało się pobrać pricing.js."); });
