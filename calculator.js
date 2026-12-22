@@ -2,7 +2,7 @@
         const root = document.getElementById("eni-calc");
         if (!root || root.dataset.eniInitialized) return;
         root.dataset.eniInitialized = "true";
-        root.dataset.calculatorBuild = "20261214-41";
+        root.dataset.calculatorBuild = "20261222-42";
         const production = root.dataset.mode === "production";
         const quoteApiMode = production && root.dataset.quoteTransport === "api";
         let galleryPortal = null;
@@ -1046,7 +1046,7 @@
             row.querySelector("[data-expansion-label]").textContent=expansion[key]?.nazwa||"";
           }
           q("#ec-revisions").closest(".ec-section").hidden=!expansion.dodatkowaRundaPoprawek;
-          q("#ec-revisions").closest(".ec-section").querySelector("h3").textContent=expansion.dodatkowaRundaPoprawek?.nazwa||"";
+          q("#ec-revisions").closest(".ec-section").querySelector(".ec-section-title, h3").textContent=expansion.dodatkowaRundaPoprawek?.nazwa||"";
           q("#ec-language-section").hidden=!languageConfig.aktywne;
           update();
         }
@@ -1255,7 +1255,7 @@
             '<div class="ec-compact-fees">'+(a.monthly?compactSum("Łącznie miesięcznie",rateMoney(a.monthly,"miesiecznie")):"")+(a.annual?compactSum("Łącznie rocznie",rateMoney(a.annual,"rocznie")):"")+(a.otherInitial?compactSum("Jednorazowo przy uruchomieniu",money(a.otherInitial)):"")+'</div><p class="ec-compact-note">Usługi rozliczane od uruchomienia strony.</p></section>':"";
           const link=directSummaryMode?'<div class="ec-direct-summary-switch"><span class="ec-direct-summary-prompt">Potrzebujesz skonfigurować pakiet?</span> <button type="button" id="ec-direct-summary-configure" class="ec-direct-summary-configure">Przejdź do konfiguratora ↗</button></div>':"";
           holder.classList.add("ec-compact-summary");
-          holder.innerHTML='<header class="ec-compact-head"><span>TWÓJ WYBRANY PAKIET</span><h3>'+escapeTemplateText(p.name)+'</h3><p>'+escapeTemplateText(p.structure)+'</p></header>'+templateRow+
+          holder.innerHTML='<header class="ec-compact-head"><span>TWÓJ WYBRANY PAKIET</span><span class="ec-section-title">'+escapeTemplateText(p.name)+'</span><p>'+escapeTemplateText(p.structure)+'</p></header>'+templateRow+
             compactDetails("ec-summary-scope","Wybrana konfiguracja",configRows,opened("ec-summary-scope"))+link+project+services+compactPayments(a,b)+
             '<p class="ec-compact-note ec-vat-note">Wszystkie podane ceny są kwotami netto. Należy doliczyć 23% VAT.</p><button type="button" class="ec-compact-pdf" id="ec-download-pdf" aria-expanded="false" aria-controls="ec-pdf-lead"><svg class="ec-pdf-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg><span>Pobierz wycenę w PDF</span></button><p class="ec-compact-note">Otrzymaj indywidualną wycenę na swój adres e-mail.</p>'+pdfLeadMarkup();
         }
@@ -1285,7 +1285,7 @@
 
           const bundle = document.createElement("div");
           bundle.className = "ec-bundle-grid";
-          sections[0].querySelector("h3").textContent = "W cenie Twojego projektu";
+          sections[0].querySelector(".ec-section-title, h3").textContent = "W cenie Twojego projektu";
           const scope = q("#ec-scope");
           scope.before(bundle);
           const included = document.createElement("div");
@@ -1313,7 +1313,7 @@
           templateSection.id="ec-template-section";
           templateSection.hidden=true;
           templateSection.innerHTML=
-            '<h3>Wybierz szablon swojej strony</h3>'+
+            '<span class="ec-section-title">Wybierz szablon swojej strony</span>'+
             '<p class="ec-muted">Wybierz projekt z biblioteki Eniverse i zobacz pełny podgląd. Wybór szablonu nie zmienia ceny pakietu.</p>'+
             '<p id="ec-template-required" class="ec-template-required" role="alert" tabindex="-1" hidden>Wybierz szablon lub zaznacz „Szablon wybiorę później”, aby przejść dalej.</p>'+
             '<div id="ec-template-selection" role="radiogroup" aria-label="Wybór szablonu strony">'+
@@ -1330,14 +1330,14 @@
           lang.className = "ec-section";
           lang.id="ec-language-section";
           lang.innerHTML =
-            '<h3>Języki</h3><p class="ec-muted">Rozszerz swoją stronę o dodatkowe wersje językowe.</p>'+
+            '<span class="ec-section-title">Języki</span><p class="ec-muted">Rozszerz swoją stronę o dodatkowe wersje językowe.</p>'+
             '<div class="ec-language-box"><label class="ec-language-switch-label ec-interactive"><span class="ec-language-label-text"><strong>Dodatkowe wersje językowe</strong><small>Język polski w cenie pakietu</small></span><input type="checkbox" role="switch" class="ec-language-toggle" id="ec-language-enabled" aria-controls="ec-language-panel"><span class="ec-toggle-track" aria-hidden="true"></span></label>'+
             '<div id="ec-language-panel" hidden><div class="ec-language-list" id="ec-language-rows"></div>'+
             '<button class="ec-language-add ec-interactive" type="button" id="ec-add-language">+ Dodaj kolejny język</button>'+
             '<div class="ec-language-total-box"><div class="ec-language-total"><strong>Koszt wersji językowych</strong><strong id="ec-language-total" aria-live="polite"></strong></div>'+
             '<p class="ec-muted" id="ec-language-basis"></p><p class="ec-note">Tłumaczenie treści jest wyceniane osobno.</p></div></div></div>';
           wizardPanes[3].prepend(lang);
-          sections[7].querySelector("h3").textContent = "Hosting i opieka techniczna";
+          sections[7].querySelector(".ec-section-title, h3").textContent = "Hosting i opieka techniczna";
 
           const final = document.createElement("div");
           final.className = "ec-final";

@@ -35,7 +35,7 @@ body.eni-calc-scroll-locked { overflow: hidden; }
 
 /* Dedykowany formularz Contact Form 7. */
 </style>
-<link rel="stylesheet" href="/wp-content/eniverse-calculator/websites/calculator.css?v=20261214-41">
+<link rel="stylesheet" href="/wp-content/eniverse-calculator/websites/calculator.css?v=20261222-42">
 
 <!-- Style wyłącznie boxów i sekcji ofertowej -->
 <style id="eniverse-boxy-pakietow">
@@ -2132,7 +2132,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
 :is(#eni-calc,#eni-calc-portal) #ec-language-section .ec-language-total{gap:7px!important;}
 }
 </style>
-    <div id="eni-calc" data-build="20261214-41" data-mode="production" data-quote-transport="api" data-quote-api="/wp-json/eniverse/v1/quote-config" data-templates-api="https://eniverse.pl/wp-json/eniverse/v1/templates">
+    <div id="eni-calc" data-build="20261222-42" data-mode="production" data-quote-transport="api" data-quote-api="/wp-json/eniverse/v1/quote-config" data-templates-api="https://eniverse.pl/wp-json/eniverse/v1/templates">
       <div class="ec-page ec-preview-page" id="ec-demo-page">
         <section id="ec-catalog" aria-label="Cennik Eniverse — podgląd">
           <div class="ec-preview-heading">
@@ -2408,7 +2408,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
             <div class="ec-body" id="ec-config">
               <div class="ec-fields">
                 <section class="ec-section">
-                  <h3>W cenie Twojego pakietu</h3>
+                  <span class="ec-section-title">W cenie Twojego pakietu</span>
                   <p class="ec-muted">
                     Stałe elementy bazy. Rozszerzenia wybierzesz poniżej.
                   </p>
@@ -2416,7 +2416,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
                   <p class="ec-excluded" id="ec-excluded"></p>
                 </section>
                 <section class="ec-section" id="ec-billing-section">
-                  <h3>Rozliczenie abonamentu</h3>
+                  <span class="ec-section-title">Rozliczenie abonamentu</span>
                   <p class="ec-muted">Umowa na <span data-contract-period></span>.</p>
                   <div class="ec-options" role="group" aria-label="Rozliczenie">
                     <label class="ec-option ec-interactive"
@@ -2450,7 +2450,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
                   </div>
                 </section>
                 <section class="ec-section">
-                  <h3>Struktura strony</h3>
+                  <span class="ec-section-title">Struktura strony</span>
                   <p class="ec-muted" id="ec-structure"></p>
                   <div class="ec-chips" id="ec-chips"></div>
                   <div class="ec-counter-row">
@@ -2524,7 +2524,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
                   </div>
                 </section>
                 <section class="ec-section">
-                  <h3>SEO</h3>
+                  <span class="ec-section-title">SEO</span>
                   <p class="ec-muted">
                     Zakres z pakietu jest wybrany. Możesz go rozszerzyć.
                   </p>
@@ -2542,7 +2542,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
                   </div>
                 </section>
                 <section class="ec-section">
-                  <h3>Kontakt z klientem</h3>
+                  <span class="ec-section-title">Kontakt z klientem</span>
                   <div
                     class="ec-options"
                     id="ec-contact"
@@ -2551,7 +2551,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
                   ></div>
                 </section>
                 <section class="ec-section">
-                  <h3>Sesje poprawek</h3>
+                  <span class="ec-section-title">Sesje poprawek</span>
                   <p class="ec-muted" id="ec-revisions-base"></p>
                   <div
                     class="ec-options ec-revisions"
@@ -2561,7 +2561,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
                   ></div>
                 </section>
                 <section class="ec-section" id="ec-training-section">
-                  <h3>Szkolenia</h3>
+                  <span class="ec-section-title">Szkolenia</span>
                   <p class="ec-muted" id="ec-training-base"></p>
                   <div
                     class="ec-options"
@@ -2576,13 +2576,13 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
                   </p>
                 </section>
                 <section class="ec-section">
-                  <h3>Hosting i opieka techniczna</h3>
+                  <span class="ec-section-title">Hosting i opieka techniczna</span>
                   <div id="ec-hosting"></div>
                 </section>
               </div>
               <aside class="ec-aside" aria-label="Bieżąca wycena">
                 <span class="ec-badge" id="ec-badge"></span>
-                <h3>Twoja wycena</h3>
+                <span class="ec-section-title">Twoja wycena</span>
                 <div aria-live="polite" aria-atomic="true">
                   <div class="ec-total" id="ec-base"></div>
                   <p class="ec-muted" id="ec-period"></p>
@@ -2651,7 +2651,7 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
               hidden
             >
               <div class="ec-kicker">Ostatni krok</div>
-              <h3 id="ec-lead-title">Porozmawiajmy o Twojej stronie.</h3>
+              <span class="ec-section-title" id="ec-lead-title">Porozmawiajmy o Twojej stronie.</span>
               <p class="ec-muted">
                 Do zapytania dołączymy wybrany pakiet, pełną konfigurację,
                 sposób płatności i wycenę.
@@ -2801,17 +2801,17 @@ min-width:0!important;height:auto!important;max-height:none!important;margin:0!i
     window.ENIVERSE_CENNIK = undefined;
     var requestId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     root.dataset.pricingRequest = requestId;
-    loadScript(base + "pricing.js?v=20261214-41-" + encodeURIComponent(requestId), function () {
+    loadScript(base + "pricing.js?v=20261222-42-" + encodeURIComponent(requestId), function () {
       if (!window.ENIVERSE_CENNIK || !Array.isArray(window.ENIVERSE_CENNIK.pakiety)) {
         fail("pricing.js nie zawiera poprawnego obiektu ENIVERSE_CENNIK.");
         return;
       }
       root.dataset.pricingStatus = "loaded";
-      loadScript(base + "calculator.js?v=20261214-41-" + encodeURIComponent(requestId), function () {
+      loadScript(base + "calculator.js?v=20261222-42-" + encodeURIComponent(requestId), function () {
         if (!root.dataset.eniInitialized) fail("calculator.js nie uruchomił konfiguratora.");
-        else if (root.dataset.calculatorBuild !== "20261214-41") {
+        else if (root.dataset.calculatorBuild !== "20261222-42") {
           root.dataset.pricingStatus = "stale-calculator";
-          console.error("Eniverse: wczytano starszy calculator.js. Oczekiwano 20261214-41, otrzymano:", root.dataset.calculatorBuild);
+          console.error("Eniverse: wczytano starszy calculator.js. Oczekiwano 20261222-42, otrzymano:", root.dataset.calculatorBuild);
         }
       }, function () { fail("Nie udało się pobrać calculator.js."); });
     }, function () { fail("Nie udało się pobrać pricing.js."); });
